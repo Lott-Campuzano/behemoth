@@ -1,0 +1,24 @@
+{
+  "name": "@lott-campuzano/behemoth",
+  "version": "0.0.0",
+  "description": "Behemoth — Programa de pruebas E2E (Playwright), contraste dual WCAG 2.1 AA / APCA, verificación de controles globales (--ui-opacity, --ui-radius, --ui-radius-media, data-font-preset) y calidad ISO para La Freqüencia.",
+  "license": "MIT",
+  "author": "Lott-Campuzano",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/behemoth-contract.test.ts",
+    "test:e2e": "playwright test",
+    "test:globals": "playwright test tests/customizer-globals.spec.ts",
+    "test:a11y": "playwright test tests/a11y-contrast.spec.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lott-Campuzano/behemoth.git"
+  }
+}
