@@ -62,6 +62,20 @@ test("3. a11y-contrast.spec.ts valida WCAG AA, APCA, Pigmento y cero overflow ho
 test("4. Behemoth no hereda la numeración de versiones de La Freqüencia", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   assert.ok(!String(pkg.version).startsWith("3."), `Versión acoplada detectada: ${pkg.version}`);
+  assert.ok(pkg.bin["behemoth-qa"] && pkg.bin["behemoth-malware-scan"] && pkg.bin["fq-qa"]);
+});
+
+test("5. Fusión completa del programa ISO 25010/27001, Anti-Malware, Benchmark y plantillas CI", () => {
+  for (const rel of [
+    "bin/run-qa.mjs",
+    "bin/scan-malware.mjs",
+    "bin/run-media-benchmark.mjs",
+    "checklists/ISO-25010-27001.md",
+    "templates/.coderabbit.yaml",
+    "templates/test-gate.yml",
+  ]) {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `Falta archivo fusionado ${rel}`);
+  }
 });
 
 console.log(`\nResumen behemoth: ${passed} pruebas aprobadas.`);

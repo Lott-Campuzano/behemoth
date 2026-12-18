@@ -1,0 +1,31 @@
+# Configuración de CodeRabbit para La Freqüencia v3.0.0
+# Aplica revisión automatizada alineada con ISO/IEC 25010, ISO/IEC 27001 y reglas del proyecto.
+language: "es-ES"
+early_access: false
+reviews:
+  profile: "assertive"
+  request_changes_workflow: true
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - main
+      - test
+  path_instructions:
+    - path: "src/**"
+      instructions: |
+        Verifica estrictamente:
+        1. Terminología: usar SIEMPRE "Locutor"/"Locutores" (nunca "Host"/"Hosts").
+        2. Tipografía: cero referencias a Helvetica; base Times New Roman + Inter + Google Fonts.
+        3. Seguridad: validar sanitización anti-XSS, CSRF sameOrigin, Magic Bytes, Anti-SSRF y cero fuga de secretos o esquemas privados de moderación.
+        4. Sin "IA Slop": evitar tarjetas de relleno o decoraciones innecesarias.
+    - path: "supabase/**"
+      instructions: |
+        Verifica RLS habilitado con políticas explícitas en todas las tablas públicas y privadas,
+        principio de menor privilegio y cero referencias a proyectos privados o listas sensibles.
+chat:
+  auto_reply: true

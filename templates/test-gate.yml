@@ -1,0 +1,89 @@
+name: Compuerta de Calidad ISO, Seguridad CVE y Benchmark (rama test)
+
+on:
+  push:
+    branches:
+      - test
+      - main
+  pull_request:
+    branches:
+      - main
+      - test
+  workflow_dispatch:
+    inputs:
+      sync_lockfile:
+        description: "Sincronizar pnpm-lock.yaml con hashes exactos antes de ejecutar la compuerta"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: write
+  security-events: write
+
+jobs:
+  quality-security-gate:
+    name: ISO 25010/27001 · 0 CVE · Build · Benchmark <800ms
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Instalar ffmpeg (pipeline de audio/portadas)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Sincronizar pnpm-lock.yaml (opcional bajo demanda en rama test)
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.sync_lockfile == 'true' && github.ref == 'refs/heads/test' }}
+        run: |
+          pnpm install --no-frozen-lockfile --lockfile-only
+          if ! git diff --quiet pnpm-lock.yaml; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add pnpm-lock.yaml
+            git commit -m "chore(deps): fijar hashes exactos en pnpm-lock.yaml"
+            git push origin test
+          fi
+
+      - name: Instalar dependencias verificando integridad del lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: Auditoría de vulnerabilidades CVE críticas y altas (cero tolerancia)
+        run: pnpm audit --audit-level=high
+
+      - name: Verificación estricta de TypeScript
+        run: pnpm typecheck
+
+      - name: Compilación de producción Next.js
+        run: pnpm build
+
+      - name: Pruebas unitarias (seguridad, audio-stitch, locutores)
+        run: node scripts/unit-tests.mjs
+
+      - name: Suite de 13 dominios ISO/IEC 25010 & 27001 + Anti-Malware
+        run: node scripts/qa-suite.mjs
+
+      - name: Benchmark real ffmpeg (WAV 80MB, PNG 5MB, GitHub, Google Drive <800ms)
+        run: node scripts/media-benchmark.mjs
+
+      - name: Guardar reporte de benchmark como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: media-benchmark-report
+          path: benchmark-results.json
+          if-no-files-found: warn
