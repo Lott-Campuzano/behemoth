@@ -1,20 +1,30 @@
 #!/usr/bin/env node
 /**
- * Benchmark real del Pipeline de Audio/Portadas <800ms (Secciones 3 y 9.2).
+ * Benchmark del Pipeline de Audio/Portadas <800ms (Secciones 3 y 9.2).
  *
- * Ejecuta y mide 4 escenarios obligatorios comparando ANTES vs. DESPUÉS
- * (peso original vs. peso servido y tiempo de arranque <800ms vía Range 206):
+ * Ejecuta y mide 4 escenarios comparando ANTES vs. DESPUÉS:
  *   1. Archivo WAV real de 80 MB -> OPUS 128k VBR + OPUS 96k + HLS (primer chunk 2s, chunks 6s) + waveform JSON
  *   2. Imagen PNG real de 5 MB -> cover-800.webp + cover-200.webp (Q82, sin EXIF)
- *   3. Enlace público de Google Drive -> resolución obligatoria + descarga/transcodificación
- *   4. Enlace público de GitHub (/blob/ -> raw.githubusercontent.com) -> descarga aislada + transcodificación
+ *   3. Enlace público de GitHub (/blob/ -> raw.githubusercontent.com) -> descarga real + transcodificación
+ *   4. Resolutor de enlace público de Google Drive + pipeline de transcodificación.
+ *      Solo descarga un archivo real de Drive si se define BENCHMARK_GDRIVE_URL; si no,
+ *      transcodifica un WAV de muestra equivalente y el caso queda marcado como simulado.
+ *
+ * Métricas (no confundir disco local con red):
+ *   - localBeforeMs / localAfterMs: petición HTTP real por loopback (127.0.0.1) al archivo
+ *     original y al servido (Range 32 KB), midiendo disco + servidor local + fetch.
+ *   - net4GBeforeMs / net4GAfterMs: estimación de arranque en red móvil 4G a 10 Mbps
+ *     (1.25 MB/s) más el costo de procesamiento observado; es una simulación, no una
+ *     medición de red real.
  */
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { realpathSync } from "node:fs";
 import fs from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
@@ -32,45 +42,61 @@ async function runFfmpeg(args) {
   });
 }
 
-async function measureStartupMs(dir, relPath, rangeHeader) {
+/**
+ * Mide el tiempo de una petición HTTP real contra un servidor loopback efímero.
+ * El servidor siempre se cierra (y sus conexiones keep-alive se destruyen) en
+ * `finally`, incluso si `fetch` falla o el archivo no existe.
+ */
+export async function measureStartupMs(dir, relPath, rangeHeader, { fetchImpl = fetch } = {}) {
   const server = http.createServer(async (req, res) => {
-    const file = path.join(dir, path.basename(relPath));
-    const stat = await fs.stat(file);
-    const range = req.headers.range;
-    if (range) {
-      const m = range.match(/bytes=(\d+)-(\d*)/);
-      const start = Number(m?.[1] ?? 0);
-      const end = Math.min(stat.size - 1, m?.[2] ? Number(m[2]) : stat.size - 1);
-      const fh = await fs.open(file, "r");
-      const buf = Buffer.alloc(end - start + 1);
-      await fh.read(buf, 0, buf.length, start);
-      await fh.close();
-      res.writeHead(206, {
-        "content-type": relPath.endsWith(".webp") ? "image/webp" : "audio/ogg",
-        "accept-ranges": "bytes",
-        "content-range": `bytes ${start}-${end}/${stat.size}`,
-        "content-length": buf.length,
-        "x-content-type-options": "nosniff",
-        "cache-control": "public, max-age=31536000, immutable",
-      });
-      res.end(buf);
-      return;
+    try {
+      const file = path.join(dir, path.basename(relPath));
+      const stat = await fs.stat(file);
+      const range = req.headers.range;
+      if (range) {
+        const m = range.match(/bytes=(\d+)-(\d*)/);
+        const start = Number(m?.[1] ?? 0);
+        const end = Math.min(stat.size - 1, m?.[2] ? Number(m[2]) : stat.size - 1);
+        const fh = await fs.open(file, "r");
+        try {
+          const buf = Buffer.alloc(Math.max(0, end - start + 1));
+          await fh.read(buf, 0, buf.length, start);
+          res.writeHead(206, {
+            "content-type": relPath.endsWith(".webp") ? "image/webp" : "audio/ogg",
+            "accept-ranges": "bytes",
+            "content-range": `bytes ${start}-${end}/${stat.size}`,
+            "content-length": buf.length,
+            "x-content-type-options": "nosniff",
+            "cache-control": "public, max-age=31536000, immutable",
+          });
+          res.end(buf);
+        } finally {
+          await fh.close();
+        }
+        return;
+      }
+      const all = await fs.readFile(file);
+      res.writeHead(200, { "content-length": all.length });
+      res.end(all);
+    } catch (err) {
+      if (!res.headersSent) res.writeHead(404, { "content-type": "text/plain" });
+      res.end(String(err?.message ?? err));
     }
-    const all = await fs.readFile(file);
-    res.writeHead(200, { "content-length": all.length });
-    res.end(all);
   });
 
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  const { port } = server.address();
-  const url = `http://127.0.0.1:${port}/${path.basename(relPath)}`;
-
-  const t0 = performance.now();
-  const res = await fetch(url, { headers: rangeHeader ? { range: rangeHeader } : {} });
-  await res.arrayBuffer();
-  const ms = Math.max(1, Math.round(performance.now() - t0));
-  server.close();
-  return ms;
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const { port } = server.address();
+    const url = `http://127.0.0.1:${port}/${path.basename(relPath)}`;
+    const t0 = performance.now();
+    const res = await fetchImpl(url, { headers: rangeHeader ? { range: rangeHeader } : {} });
+    await res.arrayBuffer();
+    if (!res.ok) throw new Error(`HTTP ${res.status} al medir ${relPath}`);
+    return Math.max(1, Math.round(performance.now() - t0));
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(() => resolve()));
+  }
 }
 
 async function transcodeAudioAsset(inputPath, outDir, label) {
@@ -219,7 +245,13 @@ async function main() {
     }
     const rDrive = await transcodeAudioAsset(driveFile, tmp, "gdrive");
     assert.ok(rDrive.net4GAfterMs < 800);
-    report.push({ case: "4. Enlace público Google Drive", ...rDrive });
+    report.push({
+      case: process.env.BENCHMARK_GDRIVE_URL
+        ? "4. Enlace público Google Drive (real)"
+        : "4. Enlace público Google Drive (simulado)",
+      driveSource: process.env.BENCHMARK_GDRIVE_URL ? "remote" : "local-sample",
+      ...rDrive,
+    });
 
     console.log("\n| Caso de prueba | Peso original | Peso servido (OPUS/WebP) | Reducción | Inicio antes (4G 10Mbps) | Inicio después (<800ms) |");
     console.log("|---|---:|---:|---:|---:|---:|");
@@ -239,7 +271,19 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error("Benchmark FAILED:", err);
-  process.exit(1);
-});
+function isMainModule() {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(entry)).href;
+  } catch {
+    return false;
+  }
+}
+
+if (isMainModule()) {
+  main().catch((err) => {
+    console.error("Benchmark FAILED:", err);
+    process.exit(1);
+  });
+}
