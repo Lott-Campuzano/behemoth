@@ -1,0 +1,34 @@
+# Configuración de CodeRabbit para Behemoth
+# Revisión automatizada alineada con ISO/IEC 25010, ISO/IEC 27001 y seguridad del escáner.
+language: "es-ES"
+early_access: false
+reviews:
+  profile: "assertive"
+  request_changes_workflow: true
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - main
+      - test
+  path_instructions:
+    - path: "bin/**"
+      instructions: |
+        Verifica estrictamente:
+        1. Portabilidad Windows/macOS/Linux: sin rutas `file://` construidas a mano para detectar el módulo principal; no usar comandos Unix exclusivos.
+        2. Seguridad: el escáner no debe abrir conexiones salientes hacia hosts internos ni confiar en cabeceras del servidor objetivo.
+        3. Cualquier detección nueva debe venir con una prueba de regresión en `tests/` y un caso positivo y otro negativo.
+        4. En `run-media-benchmark.mjs` los servidores HTTP efímeros deben cerrarse siempre en `finally` y no dejar procesos colgados.
+    - path: "tests/**"
+      instructions: |
+        Las pruebas deben ejecutarse sin red externa ni credenciales, ser deterministas y limpiar sus directorios temporales.
+        No deben usar rutas absolutas dependientes de Windows ni de Unix.
+    - path: "templates/**"
+      instructions: |
+        No incluir secretos, tokens ni `pull_request_target`. Declarar permisos mínimos, `timeout-minutes` y `concurrency`.
+chat:
+  auto_reply: true

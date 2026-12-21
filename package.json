@@ -17,7 +17,8 @@
     "verify": "node bin/scan-malware.mjs --self-test",
     "qa": "node bin/run-qa.mjs",
     "bench": "node bin/run-media-benchmark.mjs",
-    "test": "node tests/behemoth-contract.test.ts && node bin/scan-malware.mjs --self-test",
+    "test": "node tests/behemoth-contract.test.ts && node bin/scan-malware.mjs --self-test && node --test tests/scanner-hardening.test.mjs tests/qa-runner.test.mjs",
+    "test:regressions": "node --test tests/scanner-hardening.test.mjs tests/qa-runner.test.mjs",
     "test:e2e": "playwright test",
     "test:globals": "playwright test tests/customizer-globals.spec.ts",
     "test:a11y": "playwright test tests/a11y-contrast.spec.ts"
@@ -42,7 +43,7 @@
     "la-frequencia"
   ],
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.18.0"
   },
   "repository": {
     "type": "git",

@@ -1,0 +1,62 @@
+name: CI Behemoth (multiproyección entre sistemas y Node)
+
+on:
+  push:
+    branches:
+      - main
+      - test
+  pull_request:
+    branches:
+      - main
+      - test
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: behemoth-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  matrix:
+    name: Node ${{ matrix.node }} · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+        node:
+          - "22.x"
+          - "24.x"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Versión de Node.js
+        run: node --version
+
+      - name: Autoverificación del escáner
+        run: node bin/scan-malware.mjs --self-test
+
+      - name: Pruebas de contrato, regresión y antivirus/anti-SSRF
+        run: npm test
+
+      - name: Runner QA sobre el propio repositorio
+        run: node bin/run-qa.mjs --target . --json behemoth-report.json
+
+      - name: Guardar reporte QA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: behemoth-report-${{ matrix.os }}-node${{ matrix.node }}
+          path: behemoth-report.json
+          if-no-files-found: ignore
