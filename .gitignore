@@ -6,3 +6,5 @@ blob-report/
 behemoth-report.json
 benchmark-results.json
 reporte-iso.json
+/target/
+.behemoth/

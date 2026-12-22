@@ -1,122 +1,353 @@
 # Behemoth (`@lott-campuzano/behemoth`)
 
-**Behemoth** es el programa **único y unificado** de pruebas, calidad y seguridad de **La Freqüencia** *(fusiona la suite original de Seguridad & Calidad ISO `frequencia-security-qa` con la suite Playwright E2E y contraste WCAG/APCA)*:
+**Behemoth** es el CLI unificado de pruebas, calidad y seguridad para proyectos de software. Está escrito en **Rust (solo biblioteca estándar, cero crates externos)**, funciona en **Windows, Linux y macOS** y es compatible con repositorios alojados en **GitHub, GitLab y Bitbucket**.
 
-- **Playwright E2E multi-pantalla** (`1440px`, `768px`, `375px`)
-- **Contraste dual WCAG 2.1 AA (`>= 4.5:1`) + APCA (`|Lc| >= 60`)** y modo seguridad Pigmento
-- **Verificación de controles globales** (`--ui-opacity`, `--ui-radius`, `--ui-radius-media`, `data-font-preset` independiente de `data-theme`, 30 presets, Fractal y Bokeh)
-- **13 dominios ISO/IEC 25010 & ISO/IEC 27001**
-- **Escáner Anti-Malware, Magic Bytes, Anti-SSRF y Supply-Chain** (`behemoth-malware-scan` / `fq-malware-scan`)
-- **Benchmark multimedia `<800 ms`** con `ffmpeg` (`behemoth-media-bench` / `fq-media-bench`)
-- **Plantillas CI / CodeRabbit** (`templates/test-gate.yml` y `templates/.coderabbit.yaml`)
-- **CI en matriz** Ubuntu + Windows y Node.js 22 + 24 (`.github/workflows/ci.yml`)
+Se ejecuta desde la terminal dentro de la carpeta del proyecto: detecta el stack, prepara la *room* de pruebas (local o Docker), selecciona las pruebas relevantes, las ejecuta con **fail-fast**, muestra qué evalúa cada una y por qué, y guarda un log trazable. También integra las suites de los repositorios públicos del ecosistema (**frequencia**, **filmix**, **nostalgia-ui** y **wrench**) como *packs* incrustados en el binario.
 
-> **Regla estricta de versionado:** `behemoth` es independiente y **no hereda la numeración de versiones ni releases de La Freqüencia**.
-
-> **Requisito de Node.js:** `>= 22.18.0` (la prueba de contrato ejecuta `.ts` directamente; el type stripping está habilitado por defecto desde Node.js 22.18 / 23.6).
+- **Versión:** `20.12.2026` (independiente de la numeración de La Freqüencia; no hereda versiones `3.*`).
+- **Licencia:** MIT.
+- **Requisito de compilación:** Rust `>= 1.82`. No requiere Node.js para funcionar; Node.js, git, cargo, Python o Docker se usan solo si el proyecto o la room los necesitan.
 
 ---
 
-## Instalación con Wrench
+## Capturas
+
+| `behemoth -start` (éxito) | `behemoth -start` (fallo y reporte) |
+|---|---|
+| ![behemoth -start con PASS](docs/screenshots/01-start-exito.png) | ![behemoth -start con FAIL](docs/screenshots/02-start-fallo.png) |
+
+| `behemoth -program` | `behemoth -room` |
+|---|---|
+| ![Catálogo de pruebas por dominios](docs/screenshots/03-program.png) | ![Configuración de la room](docs/screenshots/04-room.png) |
+
+| `behemoth -history` | `behemoth -explore` |
+|---|---|
+| ![Historial de logs del proyecto](docs/screenshots/05-history.png) | ![Exploración completa del proyecto](docs/screenshots/06-explore.png) |
+
+---
+
+## Instalación
+
+### Compilar el binario Rust
+
+```bash
+cargo build --release
+# Binario resultante:
+#   Windows: target/release/behemoth.exe
+#   Linux/macOS: target/release/behemoth
+```
+
+Copia el binario a una carpeta de tu `PATH` y ejecuta `behemoth -unbox` para preparar el entorno de pruebas. En Windows, si el enlazador MSVC no está instalado, puedes compilar con la cadena GNU:
+
+```bash
+cargo +stable-x86_64-pc-windows-gnu build --release
+```
+
+### Instalador heredado
 
 ```bash
 wrench install behemoth
 ```
 
----
+### Preparar el entorno con `-unbox`
 
-## Estructura unificada
+`behemoth -unbox` instala lo necesario, crea la room por defecto y deja instrucciones revisables:
 
-```text
-behemoth/
-├── .github/workflows/
-│   └── ci.yml                      # Matriz Ubuntu/Windows · Node 22/24: self-test, regresiones y run-qa
-├── .coderabbit.yaml                # Reglas de revisión automatizada del propio repositorio
-├── SECURITY.md                     # Política de reporte de vulnerabilidades y alcance
-├── bin/
-│   ├── run-qa.mjs                  # CLI `behemoth-qa` / `fq-qa`: 13 dominios ISO + escaneo supply-chain
-│   ├── scan-malware.mjs            # CLI `behemoth-malware-scan` / `fq-malware-scan`: Magic Bytes, Anti-SSRF, doble extensión y hooks npm
-│   └── run-media-benchmark.mjs     # CLI `behemoth-media-bench` / `fq-media-bench`: benchmark ffmpeg (<800 ms)
-├── checklists/
-│   └── ISO-25010-27001.md          # Matriz de cumplimiento ISO/IEC 25010 & 27001 y política 0 CVE
-├── templates/
-│   ├── .coderabbit.yaml            # Reglas de revisión automatizada de PRs con CodeRabbit
-│   └── test-gate.yml               # Workflow GitHub Actions de compuerta obligatoria en rama `test`
-├── tests/
-│   ├── customizer-globals.spec.ts  # E2E: 30 presets, --ui-opacity, --ui-radius*, Serifa, Fractal, Bokeh
-│   ├── a11y-contrast.spec.ts       # E2E: contraste real WCAG AA + APCA, Pigmento, Escape, cero overflow
-│   ├── behemoth-contract.test.ts   # Verificación offline de contratos, CLI ISO y aislamiento de versiones
-│   ├── scanner-hardening.test.mjs  # Regresiones: CLI portable, polyglots, SSRF IPv6, supply-chain, dobles extensiones
-│   └── qa-runner.test.mjs          # Regresiones: captura de fallos en run-qa y cierre del servidor del benchmark
-└── playwright.config.ts            # Proyectos desktop-1440, tablet-768 y mobile-375
+```bash
+behemoth -unbox -nd        # No tienes Docker: instala Docker y todo lo necesario y crea la room
+behemoth -unbox -hd        # Ya tienes Docker: descarga la imagen base, construye la room y verifica el contenedor
+behemoth -unbox --status   # Revisa el último estado guardado (--json para salida máquina)
+behemoth -unbox --dry-run  # Simula sin ejecutar cambios ni guardar estado
 ```
 
+- `-nd` (No Docker) detecta si Docker falta o está presente; si falta, da instrucciones paso a paso por plataforma (winget en Windows, Homebrew en macOS, script oficial en Linux con root/sudo) y guarda el estado para completar después.
+- `-hd` (Have Docker) descarga la imagen base (`node:22-bookworm` por defecto), construye `behemoth-room:local` con los paquetes configurados y comprueba que el contenedor arranca y se detiene.
+- Estado y registro: `~/.behemoth/unbox.json` y `~/.behemoth/unbox.log`.
+- Códigos de salida: `0` listo, `2` pendiente de pasos manuales, `1` error.
+
 ---
 
-## Los 13 dominios ISO/IEC 25010 & 27001
+## Comandos
+
+| Comando | Qué hace | ¿Fuera de un proyecto? |
+|---|---|---|
+| `behemoth` | Modo interactivo con el menú de todas las opciones | Sí (solo acciones permitidas) |
+| `behemoth -help [comando]` | Ayuda general o detallada de un comando | Sí |
+| `behemoth --version` | Muestra la versión `20.12.2026` | Sí |
+| `behemoth -start [opciones]` | Detecta el stack, arranca la room y el servidor, ejecuta el plan con fail-fast y guarda log, historial, reporte JSON y resumen de CI | No |
+| `behemoth -restart` | Reanuda desde la prueba fallida. Máximo **2 reinicios parciales**; el **3.º** reinicia todo el programa desde cero y reinicia el contador | No |
+| `behemoth -stop` | Parada de emergencia: detiene los procesos de prueba de Behemoth y la room. No rompe Behemoth ni modifica el proyecto auditado | No |
+| `behemoth -fix` | Reinicio forzado: detiene procesos, limpia `.behemoth/work`, reinicia el estado y vuelve a ejecutar todo desde cero | No |
+| `behemoth -history [show <id\|latest> \| --json]` | Historial de logs del proyecto actual (solo `<proyecto>/.behemoth/logs/`) | No |
+| `behemoth -program [--dominio N \| --dominios \| --json]` | Catálogo completo de pruebas en los 13 dominios: nombre, qué busca, cómo se evalúa, cuándo, por qué y extras | Sí |
+| `behemoth -explore` | Exploración completa: tecnologías, dependencias, herramientas instaladas y todas las pruebas ejecutables aunque falle la autodetección | Sí |
+| `behemoth -room [subcomando]` | Información y edición granular de la room de pruebas | Sí (las mutaciones requieren proyecto) |
+| `behemoth -unbox -nd \| -hd \| --status` | Instalación y revisión del entorno de pruebas | Sí |
+| `behemoth -exit` | Sale del modo interactivo | Sí |
+| `behemoth -alert`, `-alerts`, `-approve`, `-deny`, `-edit` | Protocolo de alertas para agentes de IA | Sí |
+| `behemoth qa \| scan \| bench \| contrast` | Utilidades heredadas: QA ISO, anti-malware, benchmark multimedia y contraste WCAG/APCA | Sí |
+
+### Opciones de `-start` y `-restart`
+
+| Opción | Efecto |
+|---|---|
+| `--full` | Incluye también las pruebas largas o dependientes de red |
+| `--ci` | Fuerza el resumen para GitHub Actions (`GITHUB_STEP_SUMMARY`) |
+| `--base-url <url>` | Usa una URL ya levantada en lugar de arrancar servidor |
+| `--no-server` | No levanta servidor de pruebas (las pruebas que lo requieren se omiten) |
+| `--plan` | Solo muestra el plan, sin ejecutar pruebas |
+| `--report <ruta>` | Escribe el reporte JSON en otra ruta |
+| `--room-mode auto\|docker\|local` | Modo de la room (equivale a `BEHEMOTH_ROOM_MODE`) |
+
+### Opciones globales
+
+- `--target <carpeta|archivo>` (o `--dir`, `--cwd`): opera sobre otra carpeta o archivo; por defecto la carpeta actual.
+- `--agent`: fuerza el protocolo de agente de IA aunque no se detecte el entorno.
+- `--no-color`: desactiva colores ANSI (también con `NO_COLOR=1`).
+
+### Códigos de salida
+
+`0` éxito · `1` prueba fallida o error de ejecución · `2` uso incorrecto.
+
+---
+
+## Qué es un proyecto y qué funciona fuera de él
+
+Un proyecto es la carpeta (o el archivo) abierto en un IDE/editor de código, o cualquier carpeta con un marcador de proyecto: `package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`, `index.html`, `.git`, `.behemoth`, `*.csproj`, `*.sln`, entre otros. La raíz de disco y el directorio personal nunca cuentan como proyecto.
+
+Behemoth puede activarse **fuera de proyectos**, pero solo funcionan los comandos que **no** inician, detienen o continúan el programa de pruebas. `-start`, `-restart`, `-stop`, `-fix` y `-history` se rechazan con un mensaje explicativo (código `1`) en la raíz de un disco, en el directorio personal o en carpetas que no son proyecto. Las alertas y el estado de `-unbox` fuera de un proyecto se guardan en una carpeta de estado del usuario, no en la carpeta actual.
+
+---
+
+## La room de pruebas
+
+La room es el entorno aislado donde se ejecutan las pruebas. Se configura en `<proyecto>/.behemoth/room.json` y puede ser:
+
+- **`local`**: se ejecuta directamente en la máquina, sin Docker.
+- **`docker`**: exige Docker y usa un contenedor con la imagen de la room.
+- **`auto`** (por defecto): intenta Docker y, si el demonio o la imagen fallan, continúa en modo local con una nota explícita.
+
+En modo Docker, Behemoth construye la imagen `behemoth-room:local` a partir de `node:22-bookworm` (o la imagen base configurada) con los paquetes `apt` indicados, monta el proyecto en `/workspace`, publica los puertos solicitados en `127.0.0.1`, añade `host.docker.internal:host-gateway` y ejecuta las pruebas de nodo dentro del contenedor cuando corresponde. El contenedor se detiene al terminar salvo que `keepAlive` sea `true`.
+
+### Edición granular con `behemoth -room`
+
+```text
+behemoth -room [show [--json] | status | dockerfile | edit | help]
+behemoth -room set-mode <auto|docker|local>
+behemoth -room set-name <nombre> | set-image <imagen> | set-base-image <imagen>
+behemoth -room set-workdir </ruta> | set-base-url <url|none> | set-server-port <puerto|none>
+behemoth -room set-keep-alive <true|false>
+behemoth -room add-package <paquete> | remove-package <paquete> | set-packages <p1,p2,...>
+behemoth -room set-env <CLAVE=VALOR> | remove-env <CLAVE>
+behemoth -room add-port <host:contenedor> | remove-port <host:contenedor>
+behemoth -room add-mount <origen:destino[:ro]> | remove-mount <...> | clear-mounts
+behemoth -room add-docker-arg <arg> | remove-docker-arg <arg> | clear-docker-args
+behemoth -room start | up      (arrancar o reutilizar la room)
+behemoth -room stop | down     (detener el contenedor)
+behemoth -room apply | recreate (recrear la room con la configuración actual)
+behemoth -room remove | rm     (eliminar el contenedor)
+behemoth -room reset           (restaurar la configuración por defecto)
+```
+
+`behemoth -room dockerfile` muestra el Dockerfile que se generaría, de modo que la room puede revisarse y editarse también a mano con Docker o desde `behemoth -room`.
+
+---
+
+## El programa de pruebas
+
+Al ejecutar `behemoth -start`, Behemoth:
+
+1. Resuelve el contexto del proyecto y registra la trazabilidad (fecha, hora, usuario, sesión, perfil, máquina, IDE, room).
+2. Detecta el stack y las tecnologías con `-explore` y heurísticas por marcadores y dependencias.
+3. Selecciona las pruebas aplicables: pruebas nativas, pruebas del propio proyecto (`npm test`, `cargo test`, Playwright, scripts del proyecto) y *packs* incrustados según el proyecto.
+4. Arranca la room y, si hace falta, un servidor de pruebas local o reutiliza `--base-url`.
+5. Ejecuta el plan en orden con **fail-fast**: ante el primer `FAIL` se detiene, muestra el **reporte de fallo** (dónde, cuándo, cómo y por qué falló, prueba posterior no ejecutada) y guarda el estado para reanudar con `-restart`.
+6. Escribe el log del proyecto, la copia global, el reporte JSON y, en CI, la tabla de resumen para `GITHUB_STEP_SUMMARY`.
+
+Cada prueba muestra en pantalla y en el log:
+
+- Nombre, dominio, identificador y qué consiste.
+- Cómo se evalúa y por qué se evalúa así.
+- Cuándo se ejecuta (requisitos: servidor, `node_modules`, `dist/`, herramientas, red).
+- Resultado sin emojis: `[PASS]`, `[FAIL]`, `[OMITIDA]` o `[PENDIENTE]`.
+- Fecha, hora con segundos y contexto de trazabilidad.
+
+Al terminar sin fallos, Behemoth indica que **ya puedes realizar tu PR** (`Ya puedes realizar tu PR.`).
+
+### Packs incrustados
+
+| Pack | Repositorio | Contenido integrado |
+|---|---|---|
+| `frequencia` | La Freqüencia | Suite QA ISO/IEC 25010 y 27001 (13 dominios), pruebas unitarias, seguridad HTTP, voces de locutores, carga, benchmark multimedia y E2E de accesibilidad/controles |
+| `filmix` | Filmix (FLMX) | Suite QA ISO, pruebas unitarias, validador de catálogo, comprobación de enlaces y medios, descubrimiento diario y E2E de sitio y accesibilidad |
+| `nostalgia-ui` | Nostalgia UI | Presets WCAG/APCA, motores Audaz/Tailwind, React y CSS |
+| `wrench` | Wrench | Instalador, doctor y normalización de stack |
+
+Los packs se incrustan en el binario con `include_str!` y se materializan como superposición en `<proyecto>/.behemoth/work/packs/<id>` cuando el proyecto es compatible (por ejemplo, `filmix` solo se activa en proyectos Filmix y `nostalgia-ui` en proyectos con su estructura). Las pruebas que requieren `node_modules`, `dist/`, servidor o navegador se marcan como `OMITIDA` con un aviso cuando el entorno no las ofrece; las largas o de red solo se ejecutan con `--full`.
+
+### Los 13 dominios
+
+`behemoth -program` lista el catálogo completo (nombre, qué busca, cómo se evalúa, cuándo, por qué y extras) y `behemoth -program --dominio N` filtra uno:
 
 1. **Experiencia de usuario (UX)** — arranque `<800 ms`, continuidad en segundo plano, flujos clave.
-2. **Calidad de código** — tipado estricto, cero `eval()`, linting y consistencia terminológica.
+2. **Calidad de código** — tipado estricto, cero `eval()`, linting, consistencia terminológica, build y pruebas del proyecto.
 3. **Mantenimiento** — modularidad, documentación clara en código y bajo acoplamiento.
 4. **Sostenibilidad** — caché inmutable, `loading="lazy"`, retención y eficiencia de recursos.
 5. **Escalabilidad** — control de ráfagas, límites de memoria e índices compuestos.
-6. **Ciberseguridad** — XSS, SQLi, RLS estricto, bloqueo por IP, Magic Bytes, cuarentena, Anti-SSRF, cabeceras HTTP y supply chain.
+6. **Ciberseguridad** — XSS, SQLi, RLS estricto, bloqueo por IP, Magic Bytes, cuarentena, Anti-SSRF, cabeceras HTTP, secretos y supply chain.
 7. **Phishing** — rechazo de `user:pass@host`, homógrafos IDN/punycode (`xn--`), caracteres BiDi (Trojan Source) y `rel="noreferrer noopener"`.
 8. **Ingeniería social** — resistencia a *prompt injection*, moderación híbrida y cero exposición de reglas internas en código público.
-9. **Accesibilidad** — WCAG AA + APCA, `lang`, *skip-link*, foco visible y `prefers-reduced-motion`.
+9. **Accesibilidad** — WCAG AA + APCA, `lang`, *skip-link*, foco visible, `prefers-reduced-motion` y auditoría estática de HTML.
 10. **Usabilidad** — retroalimentación clara, navegación por teclado (`Escape`) y prevención de errores.
 11. **Arquitectura** — aislamiento cliente/servidor, fronteras SEO (`/admin` y `/api` excluidos).
 12. **Resiliencia síncrona y asíncrona** — *timeouts*, *circuit breakers*, degradación elegante y watchdog de `120 s` en procesos `ffmpeg`.
 13. **Caída de servicio y restauración de emergencia** — *kill switches*, `/api/health` y recuperación/rollback sin pérdida de datos.
 
+### Pruebas nativas principales
+
+- **Escaneo anti-malware y supply-chain**: Magic Bytes, polyglots, payloads activos en HTML/SVG/XML, dobles extensiones reales, hooks `npm` maliciosos, Anti-SSRF IPv4/IPv6 y scripts/eventos inline en `public/`. Una extensión repetida como `gemini.svg.svg` o `icon.png.png` no se marca como camuflaje.
+- **Secretos expuestos y archivos sensibles**: claves, tokens y archivos que no deben publicarse.
+- **Auditoría HTML de accesibilidad y seguridad**: `lang`, `title`, `viewport`, `alt`, `rel` en `_blank`, manejadores inline y `javascript:`; omite archivos de verificación de buscadores (`google*.html`, `yandex*.html`, `bing*.html`, `indexnow*.html`).
+- **Enlaces locales**: comprobación estática de enlaces internos.
+- **Pruebas del proyecto**: `npm test`, `cargo test`, suites Playwright y scripts propios cuando existen.
+
+### Regla de reinicio
+
+- `behemoth -restart` reanuda solo desde la prueba fallida (reinicio parcial). Se permiten **2 reinicios parciales**.
+- El **3.er `behemoth -restart`** reinicia **todo** el programa desde cero y reinicia el contador a `0/2`.
+- `behemoth -fix` fuerza un reinicio completo limpio en cualquier momento (detiene procesos, limpia `.behemoth/work` y el estado de ejecución).
+
 ---
 
-## Ejecución rápida
+## Logs y trazabilidad
 
-```bash
-# Verificación offline completa (contratos + autoverificación + regresiones)
-npm test
+Cada ejecución crea:
 
-# Solo regresiones del escáner, QA runner y benchmark
-npm run test:regressions
+- `<proyecto>/.behemoth/logs/<ID>.log` — visible solo con `behemoth -history` dentro de ese proyecto.
+- Una copia en la carpeta global del equipo: `<Documentos>/Behemoth/logs/<ID>.log` (en Windows `Documentos\Behemoth\logs`; si no existe se usa `$XDG_STATE_HOME`, `~/.local/state` o el directorio de documentos detectado). La carpeta global está protegida con permisos restringidos y solo debe ser accesible con root/sudo/administrador; `behemoth -history` nunca lee la carpeta global ni logs de otros proyectos.
+- `<proyecto>/.behemoth/report.json` y, con `--report <ruta>`, el reporte JSON en la ruta indicada.
+- En CI, una tabla Markdown en `GITHUB_STEP_SUMMARY`.
 
-# Auditar un repositorio local con los 13 dominios ISO + supply-chain
-node bin/run-qa.mjs --target ../frequencia --json reporte-iso.json
+El **ID del log** es exacto y no repetible: `IDcuarto-IDusuario-AAAAMMDD-HHMMSS` (UTC); si dos ejecuciones coinciden en el segundo se añade `-2`, `-3`, etc. Ejemplo:
 
-# Escanear un archivo o URL contra malware/Magic Bytes/SSRF
-node bin/scan-malware.mjs --file /ruta/al/archivo.mp3
-node bin/scan-malware.mjs --url "https://raw.githubusercontent.com/Lott-Campuzano/frequencia/main/README.md"
-
-# Benchmark multimedia (<800 ms) con ffmpeg instalado
-node bin/run-media-benchmark.mjs
-
-# Suite Playwright E2E multi-pantalla + WCAG/APCA contra La Freqüencia en ejecución
-BASE_URL=http://127.0.0.1:3000 npm run test:e2e
+```text
+behemoth-room-behemoth-09754a6a-pc-20261222-054951
 ```
 
+Tanto la cabecera como cada prueba incluyen: fecha completa y hora con segundos, usuario, sesión, perfil, máquina, IDE/editor detectado, ID de la room con su configuración y ruta del proyecto. El log enumera al final las pruebas evaluadas en esa ejecución y elimina los códigos ANSI.
+
+`behemoth -history` solo funciona dentro de un proyecto real (se rechaza en la raíz de disco, en el home y en carpetas sin marcador), lista las ejecuciones con su trazabilidad y permite `show <id|latest>` y `--json`. Las rutas con `..` o fuera de `.behemoth/logs` se rechazan.
+
 ---
 
-## Reglas del escáner y del runner QA
+## Agentes de IA
 
-### `bin/scan-malware.mjs`
+Si Behemoth detecta que fue iniciado por un agente de IA (OpenCode, Claude Code, Cursor, Codex, Aider, vía variables de entorno como `OPENCODE`, `ANTIGRAVITY_AGENT`, `CLAUDECODE`, `CURSOR_AGENT`, `CODEX_*`, `BEHEMOTH_AI_AGENT`, o con `--agent`), muestra un aviso obligatorio y activa un buzón local de alertas:
 
-- **CLI portable (Windows, macOS, Linux):** la detección de ejecución directa usa `pathToFileURL(fs.realpathSync(process.argv[1]))`. Antes se comparaba contra `` `file://${process.argv[1]}` ``, que en Windows nunca coincide (`file://C:\...`), por lo que el CLI salía con código `0` sin ejecutar nada (falso verde). Ahora `--self-test`, `--file`, `--url` y `--target` devuelven códigos de salida reales.
-- **Magic Bytes y polyglots:** los prefijos de texto activo se comparan sin distinguir mayúsculas (`<!DOCTYPE`, `<HTML`, `<SCRIPT`, `<?PHP`, `<svg`…) y se busca cualquier payload activo (`<script`, `<iframe`, `<object`, `<embed`, `<svg`, `<?php`, `javascript:`, `vbscript:`, `<!doctype html`) en todo el archivo, de modo que un JPG/PNG/GIF/PDF con `<script>` o `<?php` añadido al final se rechaza. Se reconocen `GIF87a` y `GIF89a`.
-- **Supply-chain en `public/`:** se recorren todos los `.svg`, `.xml`, `.xhtml`, `.html` y `.htm` del directorio público (antes solo se miraban `public/favicon.svg` y `public/gemini.svg.svg`). En HTML solo se permite `<script src="relativo-local"></script>` vacío; se bloquean scripts inline/remotos, `javascript:`/`vbscript:`, manejadores `on*=`, `<iframe>/<object>/<embed>` y `<foreignObject>` en SVG/XML.
-- **Doble extensión:** `track.mp3.exe`, `cover.jpg.html` o `evil.exe.txt` se marcan; `jquery.min.js`, `site.config.js` o `archive.tar.gz` ya no son falsos positivos.
-- **Anti-SSRF:** bloquea IPv4 privadas, loopback, link-local (incluido `169.254.169.254`), CGNAT, rangos de benchmark y documentación; IPv6 `::1`, ULA `fc00::/7`, link-local `fe80::/10`, multicast, IPv4-compatible/mapeada (`[::ffff:127.0.0.1]`), 6to4 y NAT64 con IPv4 interna embebida; `localhost.`, `.localhost`, `.local`, `.internal`, `.home.arpa`, hosts de una sola etiqueta, `xn--`, credenciales en la URL y formas numéricas/hexadecimales de IPv4.
+- En un proyecto: `<proyecto>/.behemoth/ai/` (`AGENT_PROTOCOL.md`, `agent-context.json`, `alerts.json`, `alerts.jsonl`).
+- Fuera de un proyecto: carpeta de estado del usuario (`%LOCALAPPDATA%\behemoth\ai-outside-project` o `~/.local/state/behemoth/ai-outside-project`).
 
-### `bin/run-qa.mjs`
+El agente debe enviar alertas constantes al usuario por **cada cambio o acción** que haga con Behemoth para que el usuario revise, apruebe, niegue o edite manualmente:
 
-- Ejecuta `scripts/qa-suite.mjs` y `scripts/unit-tests.mjs` del proyecto objetivo con `spawnSync`, capturando salida, código de salida y duración.
-- El reporte JSON incluye `summary` (`total`, `passed`, `failed`) y, para cada suite, `exitCode`, `signal`, `durationMs` y `outputTail` (últimos 4000 caracteres de stdout/stderr) cuando falla, para saber qué rompió la compuerta sin volver a ejecutar a ciegas.
-- El propio repositorio trae `SECURITY.md` y `.coderabbit.yaml`, por lo que `node bin/run-qa.mjs --target .` se aprueba a sí mismo.
+```bash
+behemoth -alert "Voy a cambiar el modo de la room a Docker" --tipo cambio --requiere-revision
+behemoth -alerts --pending
+behemoth -approve AI-0002 "Aprobado, continúa"
+behemoth -deny AI-0003 "No cambies la imagen base"
+behemoth -edit AI-0004 "Usa node:22-slim en lugar de node:22-bookworm"
+```
 
-### `bin/run-media-benchmark.mjs`
+Estados de revisión: `informativa`, `pendiente`, `aprobado`, `negado`, `editado`. En CI/Workflow (`CI=true`, `GITHUB_ACTIONS`, `GITLAB_CI`, `BITBUCKET_BUILD_NUMBER`) el protocolo se desactiva automáticamente. Las alertas se muestran con `[ALERTA IA #AI-0001]`.
 
-- El servidor HTTP local efímero se cierra siempre en `finally` (con `closeAllConnections`) aunque `fetch` falle; antes quedaba abierto y colgaba el proceso.
-- `localBeforeMs`/`localAfterMs` miden una petición real por loopback (disco + servidor local + fetch). `net4GBeforeMs`/`net4GAfterMs` son una **estimación** a 10 Mbps más el costo de procesamiento; no son una medición de red real.
-- El caso de Google Drive solo descarga un archivo real si se define `BENCHMARK_GDRIVE_URL`; si no, usa un WAV de muestra y el reporte lo marca con `driveSource: "local-sample"` y el caso como `(simulado)`.
+---
+
+## Integración continua y auto-merge
+
+El repositorio incluye tres pipelines equivalentes que compilan Behemoth, ejecutan todas las pruebas integradas (Rust, contrato heredado y `behemoth -start --ci`) y hacen **auto-merge solo si todo está en verde**. Si algo falla, el pipeline se detiene y los cambios permanecen en la rama actual sin fusionar.
+
+| Plataforma | Archivo | Matriz | Auto-merge |
+|---|---|---|---|
+| GitHub Actions | `.github/workflows/ci.yml` | Ubuntu, Windows y macOS; Rust + Node.js 22 | Job `auto-merge` en PR con `gh pr merge --squash` tras la matriz en verde |
+| GitLab CI | `.gitlab-ci.yml` | Linux y Windows; Rust + Node.js 22 | Job `auto_merge` en merge requests con la API de GitLab (`merge_when_pipeline_succeeds`) |
+| Bitbucket Pipelines | `bitbucket-pipelines.yml` | Linux y Windows | Paso `auto-merge` en pull requests con la API de Bitbucket |
+
+Notas:
+
+- El pipeline de GitHub emite la tabla de resultados en `GITHUB_STEP_SUMMARY`, publica los logs y reportes como artefactos y usa `BEHEMOTH_ROOM_MODE=local` para no depender de Docker en el runner.
+- GitLab necesita una variable CI protegida `BEHEMOTH_GITLAB_TOKEN` (o `GITLAB_TOKEN`) con permiso `api` para fusionar la MR; si no existe, el job de merge falla sin tocar la rama.
+- Bitbucket necesita credenciales con permiso de escritura sobre pull requests (`BITBUCKET_USER`/`BITBUCKET_APP_PASSWORD` o `BITBUCKET_ACCESS_TOKEN`) para el paso `auto-merge`.
+- Las plantillas para otros proyectos están en `templates/test-gate.yml` (compuerta GitHub Actions) y `templates/.coderabbit.yaml` (revisión automatizada).
+- En local puedes reproducir la parte de pruebas con `BEHEMOTH_ROOM_MODE=local behemoth -start --no-server --ci`.
+
+---
+
+## Variables de entorno
+
+| Variable | Uso |
+|---|---|
+| `BEHEMOTH_ROOM_MODE` | `auto` (por defecto), `docker` o `local` |
+| `BEHEMOTH_GLOBAL_LOGS_DIR` | Cambia la carpeta global de logs (útil en pruebas y CI) |
+| `BEHEMOTH_DOCKER_BUILD_TIMEOUT` | Segundos de espera para `docker build` (por defecto `1800`, mínimo `30`) |
+| `BEHEMOTH_SERVER_TIMEOUT` | Segundos de espera del servidor de pruebas local |
+| `BEHEMOTH_HOME` | Cambia la carpeta de estado de `-unbox` (por defecto `~/.behemoth`) |
+| `BEHEMOTH_SESSION_ID` | Fuerza el identificador de sesión en los logs |
+| `BEHEMOTH_PROJECT_DIR` / `BEHEMOTH_PROJECT_FILE` | Declara la carpeta o archivo abierto en el IDE (también lo hacen las variables nativas de OpenCode, VS Code, Cursor, JetBrains, etc.) |
+| `BEHEMOTH_AI_AGENT` / `BEHEMOTH_AGENT` / `AI_AGENT` | Fuerzan la detección de agente de IA |
+| `BEHEMOTH_INTERACTIVE` | Permite el menú interactivo con stdin por tubería |
+| `NO_COLOR` | Desactiva los colores ANSI |
+
+---
+
+## Utilidades heredadas y compatibilidad
+
+Se mantienen los scripts `bin/*.mjs` y las pruebas de contrato para compatibilidad con instalaciones existentes y para el trabajo sin binario Rust:
+
+```bash
+npm test                                   # contrato + self-test del escáner + regresiones
+npm run test:regressions                   # regresiones del escáner, QA runner y benchmark
+node bin/run-qa.mjs --target ../frequencia --json reporte-iso.json
+node bin/scan-malware.mjs --file /ruta/al/archivo.mp3
+node bin/scan-malware.mjs --url "https://raw.githubusercontent.com/Lott-Campuzano/frequencia/main/README.md"
+node bin/run-media-benchmark.mjs
+```
+
+También están disponibles como subcomandos del binario Rust: `behemoth qa`, `behemoth scan`, `behemoth bench` y `behemoth contrast`.
+
+Las reglas del escáner heredado se mantienen: CLI portable en Windows/macOS/Linux, Magic Bytes y polyglots sin distinguir mayúsculas, búsqueda de payloads activos, supply-chain en todos los `.svg/.xml/.xhtml/.html/.htm` de `public/`, doble extensión real sin falsos positivos (`jquery.min.js`, `site.config.js`, `archive.tar.gz`, `gemini.svg.svg`) y Anti-SSRF para IPv4/IPv6, credenciales en URL y hosts internos.
+
+---
+
+## Estructura del repositorio
+
+```text
+behemoth/
+├── .github/workflows/ci.yml     # Matriz 3 SO, Rust + Node, behemoth -start --ci, auto-merge
+├── .gitlab-ci.yml               # Pipeline GitLab equivalente con auto-merge de MR
+├── bitbucket-pipelines.yml      # Pipeline Bitbucket equivalente con auto-merge de PR
+├── .coderabbit.yaml             # Reglas de revisión automatizada del repositorio
+├── Cargo.toml / Cargo.lock      # Binario Rust `behemoth` (sin dependencias externas)
+├── package.json                 # Versión 20.12.2026, scripts y bin heredados
+├── src/                         # Código Rust: CLI, detección, plan, ejecución, room, logs, IA
+├── packs/                       # Suites incrustadas: frequencia, filmix, nostalgia-ui, wrench
+├── bin/                         # CLIs heredados: run-qa, scan-malware, run-media-benchmark
+├── tests/                       # Contrato y regresiones offline (Node)
+├── checklists/                  # Matriz ISO/IEC 25010 & 27001
+├── templates/                   # Plantilla de compuerta CI y configuración CodeRabbit
+├── docs/screenshots/            # Capturas de la CLI
+├── SECURITY.md                  # Política de seguridad
+└── README.md
+```
+
+Módulos principales de `src/`:
+
+- `main.rs` — análisis de argumentos, ayuda y despacho de comandos.
+- `project_ctx.rs` — qué es un proyecto y comandos permitidos fuera de él.
+- `detect.rs`, `env.rs`, `packs.rs` — detección de stack, herramientas y activación de packs.
+- `plan.rs`, `exec.rs`, `runner.rs` — catálogo de pruebas, ejecución, fail-fast, reinicios y servidor.
+- `room.rs`, `unbox.rs` — room local/Docker y preparación del entorno.
+- `scanner.rs`, `secrets.rs`, `html_audit.rs`, `qa.rs`, `media.rs`, `contrast.rs` — pruebas nativas y utilidades heredadas.
+- `context.rs`, `history.rs` — trazabilidad, IDs de log, carpeta global e historial confinado.
+- `ai.rs`, `extra.rs`, `json.rs`, `util.rs` — protocolo de IA, `-explore`/`-program`/`-room`, JSON y utilidades.
 
 ---
 
@@ -125,6 +356,7 @@ BASE_URL=http://127.0.0.1:3000 npm run test:e2e
 - **Estación principal:** [`Lott-Campuzano/frequencia`](https://github.com/Lott-Campuzano/frequencia)
 - **Sistema de diseño:** [`Lott-Campuzano/nostalgia-ui`](https://github.com/Lott-Campuzano/nostalgia-ui)
 - **Instalador CLI:** [`Lott-Campuzano/wrench`](https://github.com/Lott-Campuzano/wrench)
+- **Catálogo de medios:** [`Lott-Campuzano/filmix`](https://github.com/Lott-Campuzano/filmix)
 
 ## Licencia
 

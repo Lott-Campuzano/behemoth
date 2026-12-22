@@ -1,4 +1,4 @@
-name: CI Behemoth (multiproyección entre sistemas y Node)
+name: CI Behemoth (Windows, Linux y macOS)
 
 on:
   push:
@@ -19,44 +19,93 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  matrix:
-    name: Node ${{ matrix.node }} · ${{ matrix.os }}
+  test:
+    name: ${{ matrix.os }} · Rust + Node 22 · todas las pruebas
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         os:
           - ubuntu-latest
           - windows-latest
-        node:
-          - "22.x"
-          - "24.x"
+          - macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js
+      - name: Configurar Rust estable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Configurar Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node }}
+          node-version: "22"
 
-      - name: Versión de Node.js
-        run: node --version
+      - name: Versiones de herramientas
+        run: |
+          rustc --version
+          cargo --version
+          node --version
+          npm --version
 
-      - name: Autoverificación del escáner
-        run: node bin/scan-malware.mjs --self-test
+      - name: Compilar Behemoth (release)
+        run: cargo build --release
 
-      - name: Pruebas de contrato, regresión y antivirus/anti-SSRF
+      - name: Pruebas unitarias de Rust
+        run: cargo test
+
+      - name: Pruebas heredadas de contrato, escáner y regresiones
         run: npm test
 
-      - name: Runner QA sobre el propio repositorio
+      - name: Runner QA heredado sobre el propio repositorio
         run: node bin/run-qa.mjs --target . --json behemoth-report.json
 
-      - name: Guardar reporte QA
+      - name: Exploración completa con Behemoth
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then CLI="target/release/behemoth.exe"; else CLI="target/release/behemoth"; fi
+          "$CLI" -explore --no-color
+
+      - name: Programa completo de Behemoth (fail-fast, room local, resumen CI)
+        shell: bash
+        env:
+          BEHEMOTH_ROOM_MODE: local
+          BEHEMOTH_GLOBAL_LOGS_DIR: ${{ github.workspace }}/.behemoth/logs-globales
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then CLI="target/release/behemoth.exe"; else CLI="target/release/behemoth"; fi
+          "$CLI" -unbox --status --dry-run --no-color || true
+          "$CLI" -start --no-server --ci
+
+      - name: Publicar logs, reporte y resumen como artefactos
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: behemoth-report-${{ matrix.os }}-node${{ matrix.node }}
-          path: behemoth-report.json
+          name: behemoth-${{ matrix.os }}
+          path: |
+            .behemoth/logs/
+            .behemoth/report.json
+            .behemoth/explore.json
+            .behemoth/logs-globales/
+            behemoth-report.json
           if-no-files-found: ignore
+
+  auto-merge:
+    name: Auto-merge solo en verde
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == false }}
+    needs:
+      - test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Fusionar el PR cuando toda la matriz aprobó
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          # Si el repositorio tiene auto-merge habilitado se activa; si no,
+          # se fusiona directamente porque las comprobaciones ya están en verde.
+          # Si la fusión falla, el job falla y los cambios permanecen en la rama.
+          gh pr merge --squash --auto "$PR_URL" || gh pr merge --squash "$PR_URL"

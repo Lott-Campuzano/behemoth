@@ -1,0 +1,106 @@
+# Bitbucket Pipelines de Behemoth: mismas pruebas que GitHub Actions y GitLab CI.
+# - Corre en Linux y Windows.
+# - Si cualquier prueba falla, el pipeline se detiene y los cambios permanecen
+#   en la rama actual (el paso auto-merge no se ejecuta).
+# - Auto-merge solo en verde: el paso auto-merge se ejecuta al final, cuando
+#   todos los pasos de pruebas anteriores terminaron bien, y llama a la API de
+#   Bitbucket para fusionar el pull request. Necesita credenciales con permiso
+#   de escritura sobre pull requests, declaradas como variables de repositorio:
+#     BITBUCKET_USER + BITBUCKET_APP_PASSWORD  (o BITBUCKET_ACCESS_TOKEN)
+#   Sin credenciales el paso falla sin fusionar y sin tocar la rama.
+
+image: node:22-bookworm
+
+definitions:
+  caches:
+    cargo: ~/.cargo
+  steps:
+    - step: &test-linux
+        name: Linux · Rust + Node 22 · todas las pruebas
+        image: node:22-bookworm
+        size: 2x
+        max-time: 30
+        caches:
+          - node
+          - cargo
+        script:
+          - apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates build-essential pkg-config >/dev/null
+          - if [ ! -x "$HOME/.cargo/bin/cargo" ]; then curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable; fi
+          - export PATH="$HOME/.cargo/bin:$PATH"
+          - rustc --version && cargo --version && node --version && npm --version
+          - cargo build --release
+          - cargo test
+          - npm test
+          - node bin/run-qa.mjs --target . --json behemoth-report.json
+          - export BEHEMOTH_ROOM_MODE=local
+          - export BEHEMOTH_GLOBAL_LOGS_DIR="$BITBUCKET_CLONE_DIR/.behemoth/logs-globales"
+          - ./target/release/behemoth -explore --no-color
+          - ./target/release/behemoth -unbox --status --dry-run --no-color || true
+          - ./target/release/behemoth -start --no-server --ci
+        artifacts:
+          - .behemoth/logs/**
+          - .behemoth/report.json
+          - .behemoth/explore.json
+          - .behemoth/logs-globales/**
+          - behemoth-report.json
+
+    - step: &test-windows
+        name: Windows · Rust + Node 22 · todas las pruebas
+        image: mcr.microsoft.com/windows/servercore:ltsc2022
+        size: 2x
+        max-time: 30
+        script:
+          - powershell -NoProfile -Command "$ErrorActionPreference='Stop'; if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { Invoke-WebRequest -Uri 'https://win.rustup.rs/x86_64' -OutFile \"$env:TEMP\rustup-init.exe\"; & \"$env:TEMP\rustup-init.exe\" -y --profile minimal --default-toolchain stable | Out-Null; $env:Path = \"$env:USERPROFILE\.cargo\bin;$env:Path\" }; if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Write-Host 'Instalando Node.js 22'; Invoke-WebRequest -Uri 'https://nodejs.org/dist/v22.12.0/node-v22.12.0-win-x64.zip' -OutFile \"$env:TEMP\node.zip\"; Expand-Archive -Path \"$env:TEMP\node.zip\" -DestinationPath \"$env:TEMP\nodejs\" -Force; $env:Path = \"$env:TEMP\nodejs\node-v22.12.0-win-x64;$env:Path\" }; rustc --version; cargo --version; node --version; npm --version"
+          - powershell -NoProfile -Command "$env:Path = \"$env:USERPROFILE\.cargo\bin;$env:Path\"; cargo build --release; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; cargo test; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; npm test; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; node bin/run-qa.mjs --target . --json behemoth-report.json; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; $env:BEHEMOTH_ROOM_MODE='local'; $env:BEHEMOTH_GLOBAL_LOGS_DIR=\"$env:BITBUCKET_CLONE_DIR\.behemoth\logs-globales\"; .\target\release\behemoth.exe -explore --no-color; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; .\target\release\behemoth.exe -start --no-server --ci"
+        artifacts:
+          - .behemoth/logs/**
+          - .behemoth/report.json
+          - .behemoth/explore.json
+          - .behemoth/logs-globales/**
+          - behemoth-report.json
+
+    - step: &auto-merge
+        name: Auto-merge solo en verde
+        image: alpine:3.20
+        max-time: 5
+        script:
+          - if [ -z "$BITBUCKET_PR_ID" ]; then echo "Sin pull request; no hay nada que fusionar."; exit 0; fi
+          - apk add --no-cache curl jq >/dev/null
+          - |
+            if [ -n "$BITBUCKET_ACCESS_TOKEN" ]; then
+              AUTH=(-H "Authorization: Bearer ${BITBUCKET_ACCESS_TOKEN}")
+            elif [ -n "$BITBUCKET_USER" ] && [ -n "$BITBUCKET_APP_PASSWORD" ]; then
+              AUTH=(-u "${BITBUCKET_USER}:${BITBUCKET_APP_PASSWORD}")
+            else
+              echo "Faltan credenciales (BITBUCKET_ACCESS_TOKEN o BITBUCKET_USER+BITBUCKET_APP_PASSWORD); no se fusiona."
+              exit 1
+            fi
+            # Este paso solo se ejecuta si TODOS los pasos anteriores aprobaron.
+            HTTP=$(curl -sS -o merge-response.json -w "%{http_code}" \
+              -X POST "https://api.bitbucket.org/2.0/repositories/${BITBUCKET_REPO_FULL_NAME}/pullrequests/${BITBUCKET_PR_ID}/merge" \
+              "${AUTH[@]}" \
+              -H "Content-Type: application/json" \
+              -d "{\"merge_when_build_succeeds\": false, \"close_source_branch\": false}")
+            cat merge-response.json
+            echo ""
+            if [ "$HTTP" != "200" ] && [ "$HTTP" != "202" ]; then
+              echo "No se pudo fusionar el PR (HTTP $HTTP). Los cambios permanecen en la rama."
+              exit 1
+            fi
+
+pipelines:
+  pull-requests:
+    "**":
+      - step: *test-linux
+      - step: *test-windows
+      - step: *auto-merge
+  branches:
+    main:
+      - step: *test-linux
+      - step: *test-windows
+    test:
+      - step: *test-linux
+      - step: *test-windows
+  default:
+    - step: *test-linux
+    - step: *test-windows

@@ -1,7 +1,7 @@
 {
   "name": "@lott-campuzano/behemoth",
-  "version": "0.0.0",
-  "description": "Behemoth — Programa unificado de pruebas, calidad y seguridad de La Freqüencia: Playwright E2E multi-pantalla, contraste dual WCAG 2.1 AA / APCA, controles globales (--ui-opacity, --ui-radius, --ui-radius-media, data-font-preset), 13 dominios ISO/IEC 25010 & 27001, Anti-Malware / Magic Bytes / Anti-SSRF, 0 CVE y benchmark multimedia <800 ms.",
+  "version": "20.12.2026",
+  "description": "Behemoth: CLI multiplataforma en Rust para pruebas, calidad y seguridad. Detecta el stack del proyecto, prepara la room de pruebas (local o Docker), ejecuta las suites integradas (frequencia, filmix, nostalgia-ui, wrench y proyecto) en 13 dominios ISO/IEC 25010 y 27001, con fail-fast, trazabilidad completa y reporte de fallos.",
   "license": "MIT",
   "author": "Lott-Campuzano",
   "type": "module",
