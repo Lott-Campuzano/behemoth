@@ -1,0 +1,23 @@
+[package]
+name = "behemoth"
+version = "20.12.2026"
+edition = "2021"
+rust-version = "1.82"
+description = "Behemoth: CLI unificado de pruebas, calidad y seguridad. Detecta el stack del proyecto, levanta el entorno de pruebas (room local o Docker), ejecuta las suites integradas (frequencia, filmix, nostalgia-ui, wrench y proyecto) con fail-fast y reporte de fallos."
+license = "MIT"
+authors = ["Lott-Campuzano"]
+repository = "https://github.com/Lott-Campuzano/behemoth"
+homepage = "https://github.com/Lott-Campuzano/behemoth#readme"
+keywords = ["behemoth", "qa", "security", "iso-25010", "iso-27001", "cli"]
+categories = ["command-line-utilities", "development-tools::testing"]
+
+[[bin]]
+name = "behemoth"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

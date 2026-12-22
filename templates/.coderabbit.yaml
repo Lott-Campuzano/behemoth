@@ -1,5 +1,5 @@
-# Configuración de CodeRabbit para La Freqüencia v3.0.0
-# Aplica revisión automatizada alineada con ISO/IEC 25010, ISO/IEC 27001 y reglas del proyecto.
+# Configuración de CodeRabbit para proyectos que usan Behemoth (plantilla)
+# Copiala como .coderabbit.yaml en la raíz del proyecto auditado y ajusta las rutas.
 language: "es-ES"
 early_access: false
 reviews:
@@ -19,13 +19,17 @@ reviews:
     - path: "src/**"
       instructions: |
         Verifica estrictamente:
-        1. Terminología: usar SIEMPRE "Locutor"/"Locutores" (nunca "Host"/"Hosts").
-        2. Tipografía: cero referencias a Helvetica; base Times New Roman + Inter + Google Fonts.
-        3. Seguridad: validar sanitización anti-XSS, CSRF sameOrigin, Magic Bytes, Anti-SSRF y cero fuga de secretos o esquemas privados de moderación.
-        4. Sin "IA Slop": evitar tarjetas de relleno o decoraciones innecesarias.
+        1. Sin emojis ni "IA Slop": evitar tarjetas de relleno o decoraciones innecesarias.
+        2. Seguridad: validar sanitizacion anti-XSS, CSRF sameOrigin, Magic Bytes, Anti-SSRF y cero fuga de secretos o esquemas privados de moderacion.
+        3. Terminologia del proyecto: usar SIEMPRE "Locutor"/"Locutores" (nunca "Host"/"Hosts").
+        4. Tipografia: cero referencias a Helvetica; base Times New Roman + Inter + Google Fonts.
     - path: "supabase/**"
       instructions: |
-        Verifica RLS habilitado con políticas explícitas en todas las tablas públicas y privadas,
+        Verifica RLS habilitado con politicas explicitas en todas las tablas publicas y privadas,
         principio de menor privilegio y cero referencias a proyectos privados o listas sensibles.
+    - path: ".behemoth/**"
+      instructions: |
+        No revisar: es estado local generado por Behemoth (logs, room, work y alertas de IA).
+        No debe estar versionado en git; si aparece en un diff, marca el error.
 chat:
   auto_reply: true

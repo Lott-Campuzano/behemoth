@@ -1,5 +1,5 @@
 # Configuración de CodeRabbit para Behemoth
-# Revisión automatizada alineada con ISO/IEC 25010, ISO/IEC 27001 y seguridad del escáner.
+# Revisión automatizada alineada con ISO/IEC 25010, ISO/IEC 27001 y seguridad del CLI.
 language: "es-ES"
 early_access: false
 reviews:
@@ -16,19 +16,48 @@ reviews:
       - main
       - test
   path_instructions:
+    - path: "src/**"
+      instructions: |
+        Verifica estrictamente:
+        1. Solo biblioteca estándar de Rust: cero crates externos en Cargo.toml.
+        2. Portabilidad Windows/Linux/macOS: usar crate::util::canonicalize y rutas relativas al target; nada de comandos Unix exclusivos sin alternativa.
+        3. Contrato del CLI: behemoth sin argumentos (interactivo), -help, -start, -stop, -fix, -explore, -restart, -exit, -program, -history, -room, -unbox -nd/-hd/--status y protocolo de alertas de IA. Los códigos de salida son 0 exito, 1 fallo o error, 2 uso incorrecto.
+        4. Regla de reinicio: solo 2 reinicios parciales con -restart; el 3.º reinicia todo y reinicia el contador.
+        5. -history solo dentro de un proyecto real y solo lee <proyecto>/.behemoth/logs/; rechazar .. y rutas fuera de esa carpeta. Fuera de un proyecto solo se permiten comandos que no inician, detienen o continúan pruebas (y -history tampoco).
+        6. Salida en espanol sin emojis ni patrones de IA generica: usar PASS, FAIL, OMITIDA, PENDIENTE. Anadir o ajustar pruebas unitarias en #[cfg(test)] para cada regla nueva.
+        7. Seguridad: validar nombres de room, imagenes, paquetes, variables de entorno, puertos y montajes; no introducir ejecucion de shell arbitraria sin validacion.
+        8. Trazabilidad: conservar el ID de log IDcuarto-IDusuario-AAAAMMDD-HHMMSS, el contexto por prueba y la copia global protegida.
+    - path: "packs/**"
+      instructions: |
+        Verifica que los scripts incrustados sigan siendo compatibles con Node 22+ y Windows/Linux/macOS,
+        que no contengan secretos ni rutas absolutas y que sus pruebas cubran casos positivos y negativos.
+        No cambiar la numeracion de version de Behemoth por la de La Frequencia (prohibido heredar 3.*).
     - path: "bin/**"
       instructions: |
         Verifica estrictamente:
-        1. Portabilidad Windows/macOS/Linux: sin rutas `file://` construidas a mano para detectar el módulo principal; no usar comandos Unix exclusivos.
-        2. Seguridad: el escáner no debe abrir conexiones salientes hacia hosts internos ni confiar en cabeceras del servidor objetivo.
-        3. Cualquier detección nueva debe venir con una prueba de regresión en `tests/` y un caso positivo y otro negativo.
-        4. En `run-media-benchmark.mjs` los servidores HTTP efímeros deben cerrarse siempre en `finally` y no dejar procesos colgados.
+        1. Portabilidad: sin rutas file:// construidas a mano; usar pathToFileURL y fs.realpathSync.
+        2. Seguridad: el escaner no debe abrir conexiones salientes hacia hosts internos ni confiar en cabeceras del servidor objetivo.
+        3. Cualquier deteccion nueva debe venir con una prueba de regresion en tests/ y un caso positivo y otro negativo.
+        4. Los servidores HTTP efimeros deben cerrarse siempre en finally.
+    - path: ".github/workflows/**"
+      instructions: |
+        Verifica permisos minimos, matriz multiplataforma, ejecucion de todas las pruebas integradas,
+        publicacion de logs y reportes, y que el auto-merge solo ocurra tras todas las pruebas en verde.
+        Si una prueba falla, el pipeline debe detenerse y los cambios deben permanecer en la rama actual.
+    - path: ".gitlab-ci.yml"
+      instructions: |
+        Verifica que el pipeline de GitLab ejecute las mismas pruebas que GitHub Actions, publique artefactos
+        y solo fusione la MR cuando el pipeline este en verde. No debe exponer tokens en logs.
+    - path: "bitbucket-pipelines.yml"
+      instructions: |
+        Verifica que el pipeline de Bitbucket ejecute las mismas pruebas que GitHub Actions, publique artefactos
+        y solo fusione el PR cuando el pipeline este en verde. No debe exponer credenciales en logs.
     - path: "tests/**"
       instructions: |
-        Las pruebas deben ejecutarse sin red externa ni credenciales, ser deterministas y limpiar sus directorios temporales.
-        No deben usar rutas absolutas dependientes de Windows ni de Unix.
-    - path: "templates/**"
+        Conserva la compatibilidad con los scripts heredados bin/*.mjs. Cada prueba nueva debe ser determinista,
+        sin red externa y sin depender de Docker cuando BEHEMOTH_ROOM_MODE=local.
+    - path: "docs/**"
       instructions: |
-        No incluir secretos, tokens ni `pull_request_target`. Declarar permisos mínimos, `timeout-minutes` y `concurrency`.
+        Documentacion en espanol, sin emojis. Las capturas deben corresponder a salida real de la CLI.
 chat:
   auto_reply: true

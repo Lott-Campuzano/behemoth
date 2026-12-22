@@ -1,4 +1,10 @@
-name: Compuerta de Calidad ISO, Seguridad CVE y Benchmark (rama test)
+name: Compuerta Behemoth (plantilla para proyectos auditados)
+
+# Plantilla reutilizable: copiala en .github/workflows/test-gate.yml del proyecto
+# que quieras auditar. Construye el CLI Behemoth desde su repositorio publico,
+# ejecuta todas las pruebas integradas sobre el proyecto y solo hace auto-merge
+# cuando la matriz completa queda en verde. Si algo falla, el pipeline se detiene
+# y los cambios se quedan en la rama actual.
 
 on:
   push:
@@ -10,80 +16,95 @@ on:
       - main
       - test
   workflow_dispatch:
-    inputs:
-      sync_lockfile:
-        description: "Sincronizar pnpm-lock.yaml con hashes exactos antes de ejecutar la compuerta"
-        required: false
-        default: "false"
-        type: choice
-        options:
-          - "false"
-          - "true"
 
 permissions:
-  contents: write
-  security-events: write
+  contents: read
+
+concurrency:
+  group: behemoth-gate-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   quality-security-gate:
-    name: ISO 25010/27001 · 0 CVE · Build · Benchmark <800ms
-    runs-on: ubuntu-latest
+    name: Behemoth ${{ matrix.os }} · ISO 25010/27001 · Seguridad
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: true
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
     steps:
-      - name: Checkout código
+      - name: Checkout del proyecto auditado
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Instalar pnpm
-        uses: pnpm/action-setup@v4
+      - name: Checkout de Behemoth
+        uses: actions/checkout@v4
         with:
-          version: 9.15.4
+          repository: Lott-Campuzano/behemoth
+          ref: main
+          path: .behemoth-cli
+
+      - name: Configurar Rust estable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Compilar Behemoth
+        working-directory: .behemoth-cli
+        run: cargo build --release
 
       - name: Configurar Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "pnpm"
 
-      - name: Instalar ffmpeg (pipeline de audio/portadas)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-
-      - name: Sincronizar pnpm-lock.yaml (opcional bajo demanda en rama test)
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.sync_lockfile == 'true' && github.ref == 'refs/heads/test' }}
+      - name: Verificar el propio Behemoth (Rust + contrato heredado)
+        working-directory: .behemoth-cli
         run: |
-          pnpm install --no-frozen-lockfile --lockfile-only
-          if ! git diff --quiet pnpm-lock.yaml; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add pnpm-lock.yaml
-            git commit -m "chore(deps): fijar hashes exactos en pnpm-lock.yaml"
-            git push origin test
+          cargo test
+          npm test
+
+      - name: Ejecutar Behemoth sobre el proyecto (fail-fast, room local)
+        shell: bash
+        env:
+          BEHEMOTH_ROOM_MODE: local
+          BEHEMOTH_GLOBAL_LOGS_DIR: ${{ github.workspace }}/.behemoth-cli/logs-globales
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            CLI="$GITHUB_WORKSPACE/.behemoth-cli/target/release/behemoth.exe"
+          else
+            CLI="$GITHUB_WORKSPACE/.behemoth-cli/target/release/behemoth"
           fi
+          "$CLI" -unbox --dry-run --no-color
+          "$CLI" -start --no-server --ci --target "$GITHUB_WORKSPACE"
 
-      - name: Instalar dependencias verificando integridad del lockfile
-        run: pnpm install --frozen-lockfile
-
-      - name: Auditoría de vulnerabilidades CVE críticas y altas (cero tolerancia)
-        run: pnpm audit --audit-level=high
-
-      - name: Verificación estricta de TypeScript
-        run: pnpm typecheck
-
-      - name: Compilación de producción Next.js
-        run: pnpm build
-
-      - name: Pruebas unitarias (seguridad, audio-stitch, locutores)
-        run: node scripts/unit-tests.mjs
-
-      - name: Suite de 13 dominios ISO/IEC 25010 & 27001 + Anti-Malware
-        run: node scripts/qa-suite.mjs
-
-      - name: Benchmark real ffmpeg (WAV 80MB, PNG 5MB, GitHub, Google Drive <800ms)
-        run: node scripts/media-benchmark.mjs
-
-      - name: Guardar reporte de benchmark como artefacto
+      - name: Guardar logs y reportes como artefactos
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: media-benchmark-report
-          path: benchmark-results.json
-          if-no-files-found: warn
+          name: behemoth-${{ matrix.os }}
+          path: |
+            .behemoth/logs/
+            .behemoth/report.json
+            .behemoth-cli/logs-globales/
+          if-no-files-found: ignore
+
+  auto-merge:
+    name: Auto-merge en verde
+    if: ${{ github.event_name == 'pull_request' }}
+    needs:
+      - quality-security-gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Fusionar el PR solo si toda la matriz aprobo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          gh pr merge --squash --auto "$PR_URL" || gh pr merge --squash "$PR_URL"
