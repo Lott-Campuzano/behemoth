@@ -114,6 +114,9 @@ fn serve_static(listener: TcpListener, root: PathBuf, shutdown: Arc<AtomicBool>)
     while !shutdown.load(Ordering::SeqCst) {
         match listener.accept() {
             Ok((stream, _)) => {
+                // En macOS el socket aceptado hereda el modo no bloqueante del listener;
+                // hay que volver a bloqueante antes de leer la petición HTTP.
+                let _ = stream.set_nonblocking(false);
                 let _ = handle_static_client(stream, &canonical_root);
             }
             Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {

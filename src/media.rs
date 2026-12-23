@@ -98,6 +98,8 @@ pub fn measure_startup_ms(fetch_dir: &Path, rel_path: &str, range_header: Option
             }
         };
         let Some(mut stream) = stream.take() else { return };
+        // En macOS el socket aceptado hereda el modo no bloqueante del listener.
+        let _ = stream.set_nonblocking(false);
         let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
         let mut buf = [0u8; 4096];
         let mut request = Vec::new();
