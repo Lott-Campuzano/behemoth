@@ -100,12 +100,11 @@ function Add-UserPathEntry {
   try {
     $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
     if ($null -eq $key) { throw 'no se pudo abrir HKCU\Environment' }
-    $trimmed = ''
-    if ($null -ne $raw) { $trimmed = $raw.TrimEnd(';') }
-    if ([string]::IsNullOrWhiteSpace($trimmed)) {
-      $newRaw = $Dir
-    } else {
-      $newRaw = $trimmed + ';' + $Dir
+    $newRaw = $Dir
+    if ($null -ne $raw -and $raw -ne '') {
+      # Conservar el valor original byte a byte (incluidos ';' finales o vacios)
+      # para que la desinstalacion pueda restaurar el PATH exactamente.
+      $newRaw = $raw + ';' + $Dir
     }
     $key.SetValue('Path', $newRaw, $kind)
     Write-Host "[OK] $Dir agregado al PATH del usuario"

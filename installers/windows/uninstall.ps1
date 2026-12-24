@@ -216,8 +216,8 @@ function Remove-UserPathEntry {
     if ($null -eq $fresh) { return }
     $kept = New-Object System.Collections.Generic.List[string]
     foreach ($part in @(([string]$fresh) -split ';')) {
-      if ($part -eq '') { continue }
-      if ((ConvertTo-NormalizedDir $part) -eq $target) { continue }
+      if ($part -ne '' -and (ConvertTo-NormalizedDir $part) -eq $target) { continue }
+      # Conservar los segmentos vacios para restaurar el PATH original exacto.
       [void]$kept.Add($part)
     }
     if ($kept.Count -eq 0) {
