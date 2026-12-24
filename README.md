@@ -43,6 +43,35 @@ Copia el binario a una carpeta de tu `PATH` y ejecuta `behemoth -unbox` para pre
 cargo +stable-x86_64-pc-windows-gnu build --release
 ```
 
+### Instaladores independientes (sin Wrench)
+
+Los instaladores usan el binario compilado en modo `--release` y no necesitan Wrench ni clonar el repositorio. La guía completa de instalación y desinstalación está en [`installers/common/INSTALACION.txt`](installers/common/INSTALACION.txt).
+
+**Windows (x86_64)**
+
+- `behemoth-20.12.2026-windows-x86_64-setup.exe`: instalador Inno Setup por usuario en `%LOCALAPPDATA%\Programs\Behemoth`, sin administrador. Agrega la carpeta al `PATH`, crea accesos directos en el menú Inicio y registra Behemoth en Configuración > Aplicaciones.
+- `behemoth-20.12.2026-windows-x86_64.zip`: paquete portable. Descomprímelo y ejecuta `install.cmd`.
+- Desinstalar sin rastro: Configuración > Aplicaciones > Behemoth, el acceso directo «Desinstalar Behemoth» o `uninstall.cmd` (también desde el ZIP portable). Opciones: `-DryRun`, `-KeepProjectData`, `-KeepDocker`, `-SearchRoots <rutas>`.
+
+**Linux (x86_64)**
+
+- `.deb`: `sudo dpkg -i behemoth_20.12.2026_amd64.deb`. Desinstalar: `sudo behemoth-uninstall` (purga también el registro `dpkg`).
+- `.run`: `chmod +x behemoth-20.12.2026-linux-x86_64-installer.run && ./behemoth-20.12.2026-linux-x86_64-installer.run`. Desinstalar: `./behemoth-20.12.2026-linux-x86_64-installer.run --uninstall` o `behemoth-uninstall`.
+- `.tar.gz`: `./install.sh` instala en `~/.local` (o `/usr/local` como root) y `./install.sh --prefix RUTA` usa otro prefijo. Desinstalar: `./install.sh --uninstall` o `./uninstall.sh`.
+- Opciones POSIX: `--dry-run`, `--keep-project-data`, `--keep-docker`, `--prefix RUTA`, `--search-root RUTA`.
+
+**macOS (universal arm64 + x86_64)**
+
+- `.pkg`: ábrelo y sigue el asistente. Instala `/usr/local/bin/behemoth` y `/usr/local/bin/behemoth-uninstall` y verifica la versión. Si Gatekeeper lo bloquea, usa clic derecho > Abrir.
+- `.tar.gz`: descomprime y ejecuta `./install.sh`.
+- Desinstalar sin rastro: `sudo behemoth-uninstall` (olvida el recibo `com.lottcampuzano.behemoth`) o `./uninstall.sh`.
+
+**Qué elimina la desinstalación:** binario release, lanzador `behemoth-uninstall`, documentación instalada, entradas del `PATH`, accesos directos, registro de Aplicaciones o recibos `.deb`/`.pkg`, `~/.behemoth`, alertas de IA fuera de proyecto, logs globales, temporales `behemoth-*`, contenedores e imagen Docker de Behemoth (`behemoth.room=true`, `behemoth-room:local`) y directorios `.behemoth` de los proyectos encontrados. No desinstala Docker ni elimina imágenes base ajenas; `--keep-project-data` conserva los `.behemoth` de proyectos y `--keep-docker` conserva los recursos Docker de Behemoth.
+
+Los paquetes no están firmados con certificados de código: Windows SmartScreen o macOS Gatekeeper pueden mostrar un aviso de confianza.
+
+**Empaquetado y pruebas:** `installers/linux/build-linux.sh`, `installers/macos/build-macos.sh` y `installers/windows/build-windows.ps1` generan los paquetes; `.github/workflows/installers.yml` compila los binarios release, empaqueta y ejecuta pruebas de humo de instalación y desinstalación en Windows, Linux y macOS (incluidos `.deb`, `.pkg`, `.run`, Inno Setup y limpieza Docker).
+
 ### Instalador heredado
 
 ```bash

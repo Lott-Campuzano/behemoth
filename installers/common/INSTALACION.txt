@@ -1,0 +1,92 @@
+BEHEMOTH - INSTALACION Y DESINSTALACION INDEPENDIENTES (SIN WRENCH)
+===================================================================
+
+Behemoth es un CLI autocontenido escrito en Rust (solo biblioteca estandar).
+Este paquete contiene el binario release generado por el proyecto.
+
+Windows
+-------
+- Instalador: ejecuta behemoth-<version>-windows-x86_64-setup.exe
+  Instala en %LOCALAPPDATA%\Programs\Behemoth, agrega esa carpeta al PATH del
+  usuario y verifica `behemoth --version`. No requiere administrador.
+- Portatil: descomprime el ZIP y ejecuta install.cmd. Tambien registra
+  Behemoth en Configuracion > Aplicaciones y crea el acceso directo de
+  desinstalacion en el menu Inicio.
+- Desinstalar (elimina TODO rastro): Configuracion > Aplicaciones > Behemoth,
+  o el acceso directo "Desinstalar Behemoth" del menu Inicio, o ejecuta
+  install-dir\uninstall.cmd. En el ZIP portatil tambien puedes ejecutar
+  uninstall.cmd. Elimina el binario, el desinstalador, el registro de
+  Aplicaciones, el PATH del usuario, accesos directos, %USERPROFILE%\.behemoth,
+  %LOCALAPPDATA%\behemoth (alertas de IA), Documentos\Behemoth\logs, temporales
+  behemoth-*, contenedores/imagen Docker de Behemoth y los .behemoth de
+  proyectos encontrados bajo el perfil del usuario y el proyecto actual.
+
+Linux
+-----
+- Debian/Ubuntu: sudo dpkg -i behemoth_<version>_amd64.deb
+  Desinstalar sin rastro: sudo behemoth-uninstall
+  (tambien purga el registro dpkg del paquete behemoth).
+- Cualquier distribucion:
+    chmod +x behemoth-<version>-linux-x86_64-installer.run
+    ./behemoth-<version>-linux-x86_64-installer.run
+  Desinstalar: ./behemoth-<version>-linux-x86_64-installer.run --uninstall
+  o ejecuta behemoth-uninstall.
+- Tambien puedes descomprimir el .tar.gz:
+    ./install.sh                 # instala en ~/.local (o /usr/local como root)
+    ./install.sh --prefix RUTA   # prefijo personalizado
+    ./install.sh --uninstall [--prefix RUTA]
+  Instala en <prefijo>/bin/behemoth y <prefijo>/bin/behemoth-uninstall, y agrega
+  la carpeta al PATH cuando hace falta.
+
+macOS
+-----
+- Instalador: abre behemoth-<version>-macos-universal.pkg y sigue el asistente.
+  Instala /usr/local/bin/behemoth y /usr/local/bin/behemoth-uninstall (binario
+  universal arm64 + x86_64) y verifica la version. Si Gatekeeper lo bloquea:
+  clic derecho > Abrir.
+- Desinstalar sin rastro: sudo behemoth-uninstall
+  (olvida el recibo pkg com.lottcampuzano.behemoth).
+- Alternativa: descomprime el .tar.gz y ejecuta ./install.sh; para desinstalar
+  usa ./uninstall.sh, ./install.sh --uninstall o behemoth-uninstall.
+
+DESINSTALACION: QUE SE ELIMINA
+------------------------------
+Todos los desinstaladores (Windows, Linux y macOS) eliminan:
+- binario release, lanzador behemoth-uninstall y documentacion instalada;
+- entradas PATH agregadas por Behemoth y accesos directos;
+- registro de "Aplicaciones" / recibo .pkg / registro .deb del paquete;
+- ~/.behemoth (estado de -unbox), BEHEMOTH_HOME si esta definido;
+- alertas de IA fuera de proyecto (%LOCALAPPDATA%\behemoth o
+  $XDG_STATE_HOME/behemoth, ~/.local/state/behemoth);
+- logs globales <Documentos>/Behemoth/logs (y BEHEMOTH_GLOBAL_LOGS_DIR);
+- temporales behemoth-* y carpeta temporal behemoth/;
+- contenedores Docker con label behemoth.room=true e imagen
+  behemoth-room:local (no desinstala Docker ni imagenes base);
+- directorios .behemoth de los proyectos encontrados bajo el home/perfil del
+  usuario y en el proyecto actual (opcional: --keep-project-data).
+
+Opciones utiles de los desinstaladores POSIX:
+  --dry-run             Muestra lo que se eliminaria sin tocar nada
+  --keep-project-data   Conserva los .behemoth de los proyectos
+  --keep-docker         Conserva contenedores e imagen Docker de Behemoth
+  --prefix RUTA         Prefijo de instalacion personalizado
+  --search-root RUTA    Ruta adicional donde buscar .behemoth de proyectos
+
+Windows uninstall.ps1 acepta -DryRun, -KeepProjectData, -KeepDocker y
+-SearchRoots. Si un proyecto esta fuera del home, ejecuta el desinstalador
+desde la raiz de ese proyecto o pasa la ruta.
+
+DESPUES DE INSTALAR
+-------------------
+Abre una terminal nueva y comprueba:
+
+  behemoth --version
+  behemoth -help
+
+Para preparar Docker y la room de pruebas (recomendado):
+
+  behemoth -unbox -nd    # No tienes Docker: lo instala y crea la room por defecto
+  behemoth -unbox -hd    # Ya tienes Docker: descarga la imagen y crea la room
+
+Si usas Wrench en tu ecosistema, `wrench install behemoth` sigue disponible como
+alternativa. Estos instaladores no necesitan Wrench ni clonan el repositorio.
