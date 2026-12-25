@@ -694,6 +694,91 @@ pub fn dim(text: &str) -> String {
     paint("2", text)
 }
 
+/// Carpeta global de estado de Behemoth: `BEHEMOTH_HOME` o `~/.behemoth`.
+pub fn behemoth_home() -> PathBuf {
+    if let Ok(p) = env::var("BEHEMOTH_HOME") {
+        let p = p.trim().to_string();
+        if !p.is_empty() {
+            return PathBuf::from(p);
+        }
+    }
+    let home = env::var("USERPROFILE")
+        .or_else(|_| env::var("HOME"))
+        .unwrap_or_else(|_| ".".to_string());
+    PathBuf::from(home).join(".behemoth")
+}
+
+#[cfg(windows)]
+fn is_link_like(meta: &fs::Metadata, path: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0 || meta.file_type().is_symlink() || path.is_symlink()
+}
+
+#[cfg(unix)]
+fn is_link_like(meta: &fs::Metadata, _path: &Path) -> bool {
+    meta.file_type().is_symlink()
+}
+
+#[cfg(not(any(windows, unix)))]
+fn is_link_like(meta: &fs::Metadata, _path: &Path) -> bool {
+    meta.file_type().is_symlink()
+}
+
+fn remove_link_only(path: &Path, is_dir: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        if is_dir {
+            let status = Command::new("cmd")
+                .args(["/C", "rmdir", &path.to_string_lossy().to_string()])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+            if matches!(status, Ok(s) if s.success()) {
+                return Ok(());
+            }
+        }
+        fs::remove_file(path).map_err(|e| format!("no se pudo quitar enlace {}: {}", path.display(), e))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = is_dir;
+        fs::remove_file(path).map_err(|e| format!("no se pudo quitar enlace {}: {}", path.display(), e))
+    }
+}
+
+fn remove_dir_safe_inner(dir: &Path) -> Result<(), String> {
+    let entries = fs::read_dir(dir).map_err(|e| format!("no se pudo leer {}: {}", dir.display(), e))?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(meta) = fs::symlink_metadata(&path) else { continue };
+        if is_link_like(&meta, &path) {
+            let looks_dir = meta.is_dir() || path.is_dir();
+            remove_link_only(&path, looks_dir)?;
+        } else if meta.is_dir() {
+            remove_dir_safe_inner(&path)?;
+            let _ = fs::remove_dir(&path);
+        } else {
+            let _ = fs::remove_file(&path);
+        }
+    }
+    Ok(())
+}
+
+/// Elimina un directorio de trabajo sin seguir enlaces simbólicos ni junctions
+/// (nunca toca el contenido real del proyecto auditado).
+pub fn remove_dir_safe(dir: &Path) -> Result<(), String> {
+    if !dir.exists() {
+        return Ok(());
+    }
+    let meta = fs::symlink_metadata(dir).map_err(|e| format!("no se pudo inspeccionar {}: {}", dir.display(), e))?;
+    if is_link_like(&meta, dir) {
+        return remove_link_only(dir, true);
+    }
+    remove_dir_safe_inner(dir)?;
+    fs::remove_dir(dir).map_err(|e| format!("no se pudo eliminar {}: {}", dir.display(), e))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

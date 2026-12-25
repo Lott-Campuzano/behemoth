@@ -16,8 +16,9 @@ mod history;
 mod html_audit;
 mod json;
 mod media;
-mod packs;
 mod plan;
+mod profiles;
+mod profiles_cli;
 mod project_ctx;
 mod qa;
 mod room;
@@ -55,6 +56,8 @@ COMANDOS DEL PROGRAMA DE PRUEBAS (solo dentro de un proyecto)
       --plan              Solo muestra el plan, sin ejecutar pruebas
       --report <ruta>     Escribe el reporte JSON en otra ruta
       --room-mode <m>     auto | docker | local (equivale a BEHEMOTH_ROOM_MODE)
+      --profile <id>      Perfil de pruebas a aplicar (por defecto: generic multiaplicación)
+                          Los perfiles propios añaden comandos a los del proyecto; gestión en -program profile
   -restart              Reanuda desde la prueba fallida (máx. 2 reinicios parciales).
                         El 3.er -restart reinicia TODO el programa desde cero y el contador.
   -stop                 Parada de emergencia: detiene los procesos de prueba de Behemoth y la room.
@@ -73,6 +76,11 @@ COMANDOS QUE FUNCIONAN TAMBIÉN FUERA DE UN PROYECTO
   -program [--dominio N | --dominios | --json]
                         Catálogo completo de pruebas en los 13 dominios: qué busca cada una,
                         cómo se evalúa, cuándo, por qué y extras.
+  -program profile <subcomando> [--json]
+                        Perfiles de pruebas: list, show, create, edit, delete, reset, help.
+                        El perfil incorporado 'generic' sirve para cualquier tipo de aplicación;
+                        los personalizados se guardan en ~/.behemoth/profiles.json y se aplican
+                        con `behemoth -start --profile <id>`.
   -room [subcomando]    Información y edición granular de la room de pruebas (Docker o local):
                         set-mode, set-image, set-base-image, add-package, set-env, add-port,
                         add-mount, add-docker-arg, dockerfile, start, stop, apply, reset, help...
@@ -155,9 +163,21 @@ fn print_help_topic(topic: &str) {
             println!("  Configuración: <proyecto>/.behemoth/room.json · Detalle: behemoth -room help");
         }
         "program" => {
-            println!("behemoth -program — catálogo completo de pruebas por dominios\n");
+            println!("behemoth -program — catálogo completo de pruebas por dominios y perfiles\n");
             println!("  Muestra para cada prueba: nombre, qué busca, cómo se evalúa, cuándo, por qué y extras.");
             println!("  --dominio N (1-13)   Solo ese dominio · --dominios  Lista resumida · --json  Salida JSON");
+            println!();
+            println!("  behemoth -program profile <subcomando> [--json]   Perfiles de pruebas");
+            println!("    list                         Lista perfiles (incorporado 'generic' + personalizados)");
+            println!("    show <id>                    Detalle y comandos del perfil");
+            println!("    create <id> [opciones]       Crea un perfil personalizado");
+            println!("    edit <id> [opciones]         Edita nombre, descripción, tipos o comandos");
+            println!("    delete <id>                  Elimina un perfil personalizado");
+            println!("    reset [generic|all]          Restaura el incorporado o borra todos los personalizados");
+            println!("  Opciones de create/edit: --name <texto>, --description <texto>, --kind <tipos>,");
+            println!("    --command \"<id>=<programa> [args]\" (o JSON), --remove-command <id>, --clear-commands, --rename <id>.");
+            println!("  Tipos: any, front, back, fullstack, static, library, unknown · Almacén: ~/.behemoth/profiles.json");
+            println!("  Detalle: behemoth -program profile help");
         }
         "explore" => {
             println!("behemoth -explore — exploración completa de la carpeta actual\n");
@@ -174,7 +194,7 @@ fn print_help_topic(topic: &str) {
         "start" | "restart" | "stop" | "fix" => {
             println!("behemoth -{} — ejecución del programa de pruebas\n", t);
             println!("  Solo dentro de un proyecto. Opciones de -start: --full, --ci, --base-url <url>,");
-            println!("  --no-server, --plan, --report <ruta>, --room-mode auto|docker|local.");
+            println!("  --no-server, --plan, --report <ruta>, --room-mode auto|docker|local, --profile <id>.");
             println!("  -restart: máx. 2 reinicios parciales desde la prueba fallida; el 3.º reinicia todo.");
             println!("  -stop: parada de emergencia de los procesos de prueba y la room.");
             println!("  -fix: detiene procesos, limpia .behemoth/work, reinicia estado y ejecuta todo de nuevo.");
@@ -261,6 +281,15 @@ fn parse_start_options(target: &Path, rest: &[String], explicit_agent: bool) -> 
                 o.room_mode = Some(lower);
                 i += 1;
             }
+            "--profile" | "--perfil" => {
+                let v = rest.get(i + 1).ok_or_else(|| "Falta el identificador después de --profile".to_string())?;
+                let trimmed = v.trim();
+                if trimmed.is_empty() {
+                    return Err("El identificador de perfil no puede estar vacío.".to_string());
+                }
+                o.profile = Some(trimmed.to_string());
+                i += 1;
+            }
             other if other.starts_with("--base-url=") => {
                 o.base_url = Some(other["--base-url=".len()..].to_string());
             }
@@ -273,6 +302,14 @@ fn parse_start_options(target: &Path, rest: &[String], explicit_agent: bool) -> 
                     return Err(format!("Modo de room inválido '{}': usa auto, docker o local.", lower));
                 }
                 o.room_mode = Some(lower);
+            }
+            other if other.starts_with("--profile=") || other.starts_with("--perfil=") => {
+                let idx = other.find('=').map(|i| i + 1).unwrap_or(0);
+                let trimmed = other[idx..].trim();
+                if trimmed.is_empty() {
+                    return Err("El identificador de perfil no puede estar vacío.".to_string());
+                }
+                o.profile = Some(trimmed.to_string());
             }
             other => return Err(format!("Opción no reconocida para iniciar pruebas: '{}'. Usa `behemoth -help`.", other)),
         }

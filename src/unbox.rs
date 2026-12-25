@@ -20,16 +20,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 fn unbox_home() -> PathBuf {
-    if let Ok(p) = env::var("BEHEMOTH_HOME") {
-        let p = p.trim().to_string();
-        if !p.is_empty() {
-            return PathBuf::from(p);
-        }
-    }
-    let home = env::var("USERPROFILE")
-        .or_else(|_| env::var("HOME"))
-        .unwrap_or_else(|_| ".".to_string());
-    PathBuf::from(home).join(".behemoth")
+    crate::util::behemoth_home()
 }
 
 pub fn unbox_state_path() -> PathBuf {

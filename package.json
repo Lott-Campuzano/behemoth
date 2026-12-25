@@ -1,7 +1,7 @@
 {
   "name": "@lott-campuzano/behemoth",
   "version": "20.12.2026",
-  "description": "Behemoth: CLI multiplataforma en Rust para pruebas, calidad y seguridad. Detecta el stack del proyecto, prepara la room de pruebas (local o Docker), ejecuta las suites integradas (frequencia, filmix, nostalgia-ui, wrench y proyecto) en 13 dominios ISO/IEC 25010 y 27001, con fail-fast, trazabilidad completa y reporte de fallos.",
+  "description": "Behemoth: CLI multiplataforma en Rust para pruebas, calidad y seguridad. Detecta el stack del proyecto, prepara la room de pruebas (local o Docker), ejecuta las pruebas nativas, las del proyecto y las de perfiles personalizables (perfil incorporado genérico multiaplicación) en 13 dominios ISO/IEC 25010 y 27001, con fail-fast, trazabilidad completa y reporte de fallos.",
   "license": "MIT",
   "author": "Lott-Campuzano",
   "type": "module",
@@ -18,13 +18,7 @@
     "qa": "node bin/run-qa.mjs",
     "bench": "node bin/run-media-benchmark.mjs",
     "test": "node tests/behemoth-contract.test.ts && node bin/scan-malware.mjs --self-test && node --test tests/scanner-hardening.test.mjs tests/qa-runner.test.mjs",
-    "test:regressions": "node --test tests/scanner-hardening.test.mjs tests/qa-runner.test.mjs",
-    "test:e2e": "playwright test",
-    "test:globals": "playwright test tests/customizer-globals.spec.ts",
-    "test:a11y": "playwright test tests/a11y-contrast.spec.ts"
-  },
-  "devDependencies": {
-    "@playwright/test": "^1.52.0"
+    "test:regressions": "node --test tests/scanner-hardening.test.mjs tests/qa-runner.test.mjs"
   },
   "keywords": [
     "behemoth",
@@ -40,7 +34,7 @@
     "anti-ssrf",
     "coderabbit",
     "zero-cve",
-    "la-frequencia"
+    "profiles"
   ],
   "engines": {
     "node": ">=22.18.0"

@@ -207,7 +207,7 @@ async function main() {
 
     // 3. Enlace público de GitHub (/blob/ -> raw.githubusercontent.com)
     console.log("[3/4] Resolviendo enlace público de GitHub (/blob/ -> raw) y transcodificando...");
-    const ghBlob = "https://github.com/Lott-Campuzano/frequencia/blob/main/public/audio/rock-demo.wav";
+    const ghBlob = "https://github.com/Lott-Campuzano/behemoth/blob/main/README.md";
     const ghRaw = ghBlob
       .replace("https://github.com/", "https://raw.githubusercontent.com/")
       .replace("/blob/", "/");

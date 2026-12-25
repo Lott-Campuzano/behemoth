@@ -2,9 +2,9 @@
 
 **Behemoth** es el CLI unificado de pruebas, calidad y seguridad para proyectos de software. Está escrito en **Rust (solo biblioteca estándar, cero crates externos)**, funciona en **Windows, Linux y macOS** y es compatible con repositorios alojados en **GitHub, GitLab y Bitbucket**.
 
-Se ejecuta desde la terminal dentro de la carpeta del proyecto: detecta el stack, prepara la *room* de pruebas (local o Docker), selecciona las pruebas relevantes, las ejecuta con **fail-fast**, muestra qué evalúa cada una y por qué, y guarda un log trazable. También integra las suites de los repositorios públicos del ecosistema (**frequencia**, **filmix**, **nostalgia-ui** y **wrench**) como *packs* incrustados en el binario.
+Se ejecuta desde la terminal dentro de la carpeta del proyecto: detecta el stack, prepara la *room* de pruebas (local o Docker), selecciona las pruebas relevantes, las ejecuta con **fail-fast**, muestra qué evalúa cada una y por qué, y guarda un log trazable. Incluye el perfil de pruebas incorporado `generic`, válido para cualquier tipo de aplicación, y permite crear, editar y eliminar perfiles propios con `behemoth -program profile`.
 
-- **Versión:** `20.12.2026` (independiente de la numeración de La Freqüencia; no hereda versiones `3.*`).
+- **Versión:** `20.12.2026` (versionado propio de Behemoth; no hereda versiones `3.*` de otros proyectos).
 - **Licencia:** MIT.
 - **Requisito de compilación:** Rust `>= 1.82`. No requiere Node.js para funcionar; Node.js, git, cargo, Python o Docker se usan solo si el proyecto o la room los necesitan.
 
@@ -109,6 +109,7 @@ behemoth -unbox --dry-run  # Simula sin ejecutar cambios ni guardar estado
 | `behemoth -fix` | Reinicio forzado: detiene procesos, limpia `.behemoth/work`, reinicia el estado y vuelve a ejecutar todo desde cero | No |
 | `behemoth -history [show <id\|latest> \| --json]` | Historial de logs del proyecto actual (solo `<proyecto>/.behemoth/logs/`) | No |
 | `behemoth -program [--dominio N \| --dominios \| --json]` | Catálogo completo de pruebas en los 13 dominios: nombre, qué busca, cómo se evalúa, cuándo, por qué y extras | Sí |
+| `behemoth -program profile <subcomando> [--json]` | Perfiles de pruebas: `list`, `show`, `create`, `edit`, `delete`, `reset`, `help` (también `perfil`) | Sí |
 | `behemoth -explore` | Exploración completa: tecnologías, dependencias, herramientas instaladas y todas las pruebas ejecutables aunque falle la autodetección | Sí |
 | `behemoth -room [subcomando]` | Información y edición granular de la room de pruebas | Sí (las mutaciones requieren proyecto) |
 | `behemoth -unbox -nd \| -hd \| --status` | Instalación y revisión del entorno de pruebas | Sí |
@@ -127,6 +128,7 @@ behemoth -unbox --dry-run  # Simula sin ejecutar cambios ni guardar estado
 | `--plan` | Solo muestra el plan, sin ejecutar pruebas |
 | `--report <ruta>` | Escribe el reporte JSON en otra ruta |
 | `--room-mode auto\|docker\|local` | Modo de la room (equivale a `BEHEMOTH_ROOM_MODE`) |
+| `--profile <id>` | Aplica el perfil de pruebas indicado (por defecto `generic`). Los perfiles personalizados añaden sus comandos propios al plan |
 
 ### Opciones globales
 
@@ -188,7 +190,7 @@ Al ejecutar `behemoth -start`, Behemoth:
 
 1. Resuelve el contexto del proyecto y registra la trazabilidad (fecha, hora, usuario, sesión, perfil, máquina, IDE, room).
 2. Detecta el stack y las tecnologías con `-explore` y heurísticas por marcadores y dependencias.
-3. Selecciona las pruebas aplicables: pruebas nativas, pruebas del propio proyecto (`npm test`, `cargo test`, Playwright, scripts del proyecto) y *packs* incrustados según el proyecto.
+3. Selecciona las pruebas aplicables: pruebas nativas, pruebas del propio proyecto (`npm test`, `cargo test`, Playwright, scripts del proyecto) y los comandos propios del perfil indicado con `--profile` (por defecto `generic`).
 4. Arranca la room y, si hace falta, un servidor de pruebas local o reutiliza `--base-url`.
 5. Ejecuta el plan en orden con **fail-fast**: ante el primer `FAIL` se detiene, muestra el **reporte de fallo** (dónde, cuándo, cómo y por qué falló, prueba posterior no ejecutada) y guarda el estado para reanudar con `-restart`.
 6. Escribe el log del proyecto, la copia global, el reporte JSON y, en CI, la tabla de resumen para `GITHUB_STEP_SUMMARY`.
@@ -203,34 +205,49 @@ Cada prueba muestra en pantalla y en el log:
 
 Al terminar sin fallos, Behemoth indica que **ya puedes realizar tu PR** (`Ya puedes realizar tu PR.`).
 
-### Packs incrustados
+### Perfil incorporado `generic` y perfiles personalizados
 
-| Pack | Repositorio | Contenido integrado |
-|---|---|---|
-| `frequencia` | La Freqüencia | Suite QA ISO/IEC 25010 y 27001 (13 dominios), pruebas unitarias, seguridad HTTP, voces de locutores, carga, benchmark multimedia y E2E de accesibilidad/controles |
-| `filmix` | Filmix (FLMX) | Suite QA ISO, pruebas unitarias, validador de catálogo, comprobación de enlaces y medios, descubrimiento diario y E2E de sitio y accesibilidad |
-| `nostalgia-ui` | Nostalgia UI | Presets WCAG/APCA, motores Audaz/Tailwind, React y CSS |
-| `wrench` | Wrench | Instalador, doctor y normalización de stack |
+Behemoth no incrusta pruebas de proyectos concretos. El perfil incorporado `generic` sirve para cualquier tipo de aplicación y se aplica por defecto en `behemoth -start`:
 
-Los packs se incrustan en el binario con `include_str!` y se materializan como superposición en `<proyecto>/.behemoth/work/packs/<id>` cuando el proyecto es compatible (por ejemplo, `filmix` solo se activa en proyectos Filmix y `nostalgia-ui` en proyectos con su estructura). Las pruebas que requieren `node_modules`, `dist/`, servidor o navegador se marcan como `OMITIDA` con un aviso cuando el entorno no las ofrece; las largas o de red solo se ejecutan con `--full`.
+| Tipo de proyecto | Qué ejecuta |
+|---|---|
+| `front`, `fullstack`, `static`, `library`, `back`, `unknown` (`any`) | Pruebas nativas de Behemoth (supply-chain, secretos, auditoría HTML y enlaces locales cuando aplican) más las pruebas detectadas del stack: script `test` de Node.js, `cargo test`, `go test ./...`, `pytest`, PHPUnit, Maven/Gradle y Playwright propio del proyecto |
+
+Los perfiles personalizados añaden comandos de prueba propios con requisitos (`none`, `server`, `playwright`, `server_and_playwright`, `node_modules`, `dist`, `ffmpeg`), timeout y dominio ISO configurables. Se guardan en `~/.behemoth/profiles.json` (o `BEHEMOTH_HOME/profiles.json`) y se aplican con `behemoth -start --profile <id>`:
+
+```bash
+behemoth -program profile list
+behemoth -program profile show generic
+behemoth -program profile create api --name "API" --kind back,fullstack \
+  --description "Pruebas propias del backend" \
+  --command "unit=cargo test" \
+  --command '{"id":"lint","program":"cargo","args":["clippy"],"requirement":"none","domain":2,"timeout":600}'
+behemoth -program profile edit api --command "e2e=npx playwright test" --remove-command lint
+behemoth -program profile edit api --rename api-v2 --kind any
+behemoth -program profile delete api-v2
+behemoth -program profile reset all
+behemoth -program profile help
+```
+
+El perfil `generic` está protegido: no se puede crear, editar ni eliminar con su identificador reservado. Las pruebas que requieren `node_modules`, `dist/`, servidor o navegador se marcan como `OMITIDA` con un aviso cuando el entorno no las ofrece; las largas o de red solo se ejecutan con `--full`. `-restart` y `-fix` conservan el último perfil usado (puedes indicar otro con `--profile`). Los desinstaladores eliminan `~/.behemoth` (incluido `profiles.json`).
 
 ### Los 13 dominios
 
 `behemoth -program` lista el catálogo completo (nombre, qué busca, cómo se evalúa, cuándo, por qué y extras) y `behemoth -program --dominio N` filtra uno:
 
-1. **Experiencia de usuario (UX)** — arranque `<800 ms`, continuidad en segundo plano, flujos clave.
-2. **Calidad de código** — tipado estricto, cero `eval()`, linting, consistencia terminológica, build y pruebas del proyecto.
-3. **Mantenimiento** — modularidad, documentación clara en código y bajo acoplamiento.
-4. **Sostenibilidad** — caché inmutable, `loading="lazy"`, retención y eficiencia de recursos.
-5. **Escalabilidad** — control de ráfagas, límites de memoria e índices compuestos.
-6. **Ciberseguridad** — XSS, SQLi, RLS estricto, bloqueo por IP, Magic Bytes, cuarentena, Anti-SSRF, cabeceras HTTP, secretos y supply chain.
-7. **Phishing** — rechazo de `user:pass@host`, homógrafos IDN/punycode (`xn--`), caracteres BiDi (Trojan Source) y `rel="noreferrer noopener"`.
-8. **Ingeniería social** — resistencia a *prompt injection*, moderación híbrida y cero exposición de reglas internas en código público.
-9. **Accesibilidad** — WCAG AA + APCA, `lang`, *skip-link*, foco visible, `prefers-reduced-motion` y auditoría estática de HTML.
-10. **Usabilidad** — retroalimentación clara, navegación por teclado (`Escape`) y prevención de errores.
-11. **Arquitectura** — aislamiento cliente/servidor, fronteras SEO (`/admin` y `/api` excluidos).
-12. **Resiliencia síncrona y asíncrona** — *timeouts*, *circuit breakers*, degradación elegante y watchdog de `120 s` en procesos `ffmpeg`.
-13. **Caída de servicio y restauración de emergencia** — *kill switches*, `/api/health` y recuperación/rollback sin pérdida de datos.
+1. **Experiencia de usuario (UX)** — claridad de la interfaz, flujos de navegación, mensajes de error y coherencia visual; auditoría HTML, Playwright propio y perfiles con dominio 1.
+2. **Calidad de código** — compilación y pruebas del proyecto (Node, Rust, Go, Python, PHP, Java/Kotlin), linting y ausencia de errores de tipado cuando el stack lo permite.
+3. **Mantenimiento** — modularidad, documentación clara en código, bajo acoplamiento y scripts de test/lint/build del proyecto.
+4. **Sostenibilidad** — consumo de recursos, peso de artefactos, eficiencia del sitio y buenas prácticas de sostenibilidad del código.
+5. **Escalabilidad** — capacidad de crecer en usuarios, datos y funcionalidades sin degradar el rendimiento; comportamiento del servidor de pruebas y pruebas de carga propias.
+6. **Ciberseguridad** — XSS, inyección, Magic Bytes, cuarentena, Anti-SSRF, cabeceras HTTP, secretos expuestos y supply chain.
+7. **Phishing** — rechazo de `user:pass@host`, homógrafos IDN/punycode (`xn--`), caracteres BiDi (Trojan Source), protocolos peligrosos y `rel="noreferrer noopener"`.
+8. **Ingeniería social** — resistencia a *prompt injection*, moderación de contenido y privacidad.
+9. **Accesibilidad** — WCAG AA, `lang`, título, viewport, texto alternativo, foco visible y auditoría estática de HTML.
+10. **Usabilidad** — retroalimentación clara, navegación por teclado, prevención de errores y resultados `PASS`/`FAIL`/`OMITIDA`/`PENDIENTE`.
+11. **Arquitectura** — estructura del proyecto, separación de responsabilidades, dependencias y coherencia del stack.
+12. **Resiliencia** — *timeouts*, manejo de fallos, degradación controlada y recuperación; mecanismos `-restart` y `-fix` de Behemoth.
+13. **Caída de servicio y restauración de emergencia** — planes de respaldo, mensajes de error seguros, recuperación y restauración tras fallos; logs locales y copia global.
 
 ### Pruebas nativas principales
 
@@ -334,9 +351,9 @@ Se mantienen los scripts `bin/*.mjs` y las pruebas de contrato para compatibilid
 ```bash
 npm test                                   # contrato + self-test del escáner + regresiones
 npm run test:regressions                   # regresiones del escáner, QA runner y benchmark
-node bin/run-qa.mjs --target ../frequencia --json reporte-iso.json
+node bin/run-qa.mjs --target ../mi-proyecto --json reporte-iso.json
 node bin/scan-malware.mjs --file /ruta/al/archivo.mp3
-node bin/scan-malware.mjs --url "https://raw.githubusercontent.com/Lott-Campuzano/frequencia/main/README.md"
+node bin/scan-malware.mjs --url "https://raw.githubusercontent.com/Lott-Campuzano/behemoth/main/README.md"
 node bin/run-media-benchmark.mjs
 ```
 
@@ -357,7 +374,6 @@ behemoth/
 ├── Cargo.toml / Cargo.lock      # Binario Rust `behemoth` (sin dependencias externas)
 ├── package.json                 # Versión 20.12.2026, scripts y bin heredados
 ├── src/                         # Código Rust: CLI, detección, plan, ejecución, room, logs, IA
-├── packs/                       # Suites incrustadas: frequencia, filmix, nostalgia-ui, wrench
 ├── bin/                         # CLIs heredados: run-qa, scan-malware, run-media-benchmark
 ├── tests/                       # Contrato y regresiones offline (Node)
 ├── checklists/                  # Matriz ISO/IEC 25010 & 27001
@@ -371,21 +387,15 @@ Módulos principales de `src/`:
 
 - `main.rs` — análisis de argumentos, ayuda y despacho de comandos.
 - `project_ctx.rs` — qué es un proyecto y comandos permitidos fuera de él.
-- `detect.rs`, `env.rs`, `packs.rs` — detección de stack, herramientas y activación de packs.
+- `detect.rs`, `env.rs` — detección del stack y herramientas, y arranque del servidor de pruebas.
 - `plan.rs`, `exec.rs`, `runner.rs` — catálogo de pruebas, ejecución, fail-fast, reinicios y servidor.
+- `profiles.rs`, `profiles_cli.rs` — perfil incorporado `generic`, perfiles personalizados, persistencia y CRUD de `-program profile`.
 - `room.rs`, `unbox.rs` — room local/Docker y preparación del entorno.
 - `scanner.rs`, `secrets.rs`, `html_audit.rs`, `qa.rs`, `media.rs`, `contrast.rs` — pruebas nativas y utilidades heredadas.
 - `context.rs`, `history.rs` — trazabilidad, IDs de log, carpeta global e historial confinado.
 - `ai.rs`, `extra.rs`, `json.rs`, `util.rs` — protocolo de IA, `-explore`/`-program`/`-room`, JSON y utilidades.
 
 ---
-
-## Ecosistema conectado
-
-- **Estación principal:** [`Lott-Campuzano/frequencia`](https://github.com/Lott-Campuzano/frequencia)
-- **Sistema de diseño:** [`Lott-Campuzano/nostalgia-ui`](https://github.com/Lott-Campuzano/nostalgia-ui)
-- **Instalador CLI:** [`Lott-Campuzano/wrench`](https://github.com/Lott-Campuzano/wrench)
-- **Catálogo de medios:** [`Lott-Campuzano/filmix`](https://github.com/Lott-Campuzano/filmix)
 
 ## Licencia
 

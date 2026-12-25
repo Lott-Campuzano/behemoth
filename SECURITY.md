@@ -23,12 +23,12 @@ Behemoth es un CLI de pruebas, calidad y seguridad escrito en Rust (solo bibliot
 ## Alcance (superficie de ataque)
 
 - `src/scanner.rs`, `src/secrets.rs`, `src/html_audit.rs`: análisis estático de archivos y del directorio público (Magic Bytes, polyglots, payloads activos, dobles extensiones, hooks `npm`, Anti-SSRF IPv4/IPv6, secretos, enlaces locales y atributos HTML peligrosos).
-- `src/exec.rs`, `src/plan.rs`, `src/runner.rs`: selección y ejecución de suites del proyecto y de los packs incrustados; fail-fast, reportes y `-stop`/`-fix`/`-restart`.
+- `src/exec.rs`, `src/plan.rs`, `src/runner.rs`: selección y ejecución de las pruebas nativas, las del proyecto y los comandos de perfiles personalizados; fail-fast, reportes y `-stop`/`-fix`/`-restart`.
 - `src/room.rs`, `src/unbox.rs`: configuración de la room (`.behemoth/room.json`), generación del Dockerfile, ejecución de `docker build`/`run` y preparación del entorno con `-unbox`.
 - `src/context.rs`, `src/history.rs`: generación de IDs de log, contexto de trazabilidad, copia global protegida e historial confinado a `<proyecto>/.behemoth/logs/`.
 - `src/ai.rs`: detección de agentes de IA y buzón local de alertas.
 - `src/project_ctx.rs`: resolución de qué es un proyecto y rechazo de comandos de ejecución fuera de él.
-- `packs/`: suites incrustadas de `frequencia`, `filmix`, `nostalgia-ui` y `wrench`; se ejecutan con el runtime del proyecto auditado.
+- `src/profiles.rs`, `src/profiles_cli.rs`: perfil incorporado `generic` (sin pruebas de proyectos concretos) y perfiles personalizados en `~/.behemoth/profiles.json`; sus comandos se ejecutan con el runtime del proyecto auditado.
 - `bin/scan-malware.mjs`, `bin/run-qa.mjs`, `bin/run-media-benchmark.mjs`: CLIs heredados.
 - `templates/` y workflows CI: plantillas de compuerta, auto-merge y CodeRabbit; no contienen credenciales.
 
@@ -41,7 +41,7 @@ Behemoth es un CLI de pruebas, calidad y seguridad escrito en Rust (solo bibliot
 - Las variables y rutas de la room se validan antes de usarse (nombre de contenedor, imagen, paquetes `apt`, claves de entorno, puertos y montajes). Los argumentos adicionales de `docker run` solo pueden añadirse desde `behemoth -room` dentro de un proyecto real y quedan registrados en `.behemoth/room.json`.
 - `behemoth -stop` detiene únicamente los procesos de prueba y contenedores identificados por Behemoth; no modifica ni borra archivos del proyecto auditado.
 - El protocolo de alertas de IA es local (archivos en `.behemoth/ai/` o en la carpeta de estado del usuario fuera de un proyecto); en CI se desactiva automáticamente.
-- Los packs y sus scripts se ejecutan con los permisos del usuario que invoca Behemoth; la revisión de código de los packs forma parte del alcance de este repositorio.
+- Los comandos declarados en perfiles personalizados se ejecutan con los permisos del usuario que invoca Behemoth; el usuario debe revisar los comandos que añade a sus perfiles.
 
 ## Pruebas de seguridad
 

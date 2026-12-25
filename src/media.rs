@@ -581,7 +581,7 @@ fn run_benchmark(args: &[String]) -> Result<(), String> {
 
         // 3. Enlace público de GitHub (/blob/ -> raw)
         println!("[3/4] Resolviendo enlace público de GitHub (/blob/ -> raw) y transcodificando...");
-        let gh_blob = "https://github.com/Lott-Campuzano/frequencia/blob/main/public/audio/rock-demo.wav";
+        let gh_blob = "https://github.com/Lott-Campuzano/behemoth/blob/main/README.md";
         let gh_raw = resolve_github_blob_to_raw(gh_blob);
         let gh_file = tmp.join("github-rock.wav");
         match download_with_curl(&gh_raw, &gh_file) {
@@ -714,8 +714,8 @@ mod tests {
     #[test]
     fn resolutores_de_enlaces() {
         assert_eq!(
-            resolve_github_blob_to_raw("https://github.com/Lott-Campuzano/frequencia/blob/main/public/audio/rock-demo.wav"),
-            "https://raw.githubusercontent.com/Lott-Campuzano/frequencia/main/public/audio/rock-demo.wav"
+            resolve_github_blob_to_raw("https://github.com/Lott-Campuzano/behemoth/blob/main/README.md"),
+            "https://raw.githubusercontent.com/Lott-Campuzano/behemoth/main/README.md"
         );
         assert_eq!(
             resolve_gdrive_url("https://drive.google.com/file/d/1DemoPublicAudioId12345/view?usp=sharing"),

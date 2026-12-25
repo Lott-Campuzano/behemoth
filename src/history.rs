@@ -509,6 +509,9 @@ pub struct RunState {
     pub resume_index: usize,
     pub skipped: Vec<String>,
     pub restarts_used: u32,
+    /// Identificador del perfil de pruebas usado en la ejecución (se conserva
+    /// para que `-restart` y `-fix` reanuden con el mismo perfil).
+    pub profile_id: Option<String>,
     pub current_log_id: Option<String>,
     pub last_started_at: Option<String>,
     pub last_finished_at: Option<String>,
@@ -526,6 +529,7 @@ impl Default for RunState {
             resume_index: 0,
             skipped: Vec::new(),
             restarts_used: 0,
+            profile_id: None,
             current_log_id: None,
             last_started_at: None,
             last_finished_at: None,
@@ -551,6 +555,7 @@ impl RunState {
             ("resumeIndex", Json::Int(self.resume_index as i64)),
             ("skipped", Json::str_arr(&self.skipped)),
             ("restartsUsed", Json::Int(self.restarts_used as i64)),
+            ("profile", Json::opt_s(self.profile_id.clone())),
             ("currentLogId", Json::opt_s(self.current_log_id.clone())),
             ("lastStartedAt", Json::opt_s(self.last_started_at.clone())),
             ("lastFinishedAt", Json::opt_s(self.last_finished_at.clone())),
@@ -580,6 +585,7 @@ impl RunState {
             .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
             .unwrap_or_default();
         st.restarts_used = v.get("restartsUsed").and_then(Json::as_i64).unwrap_or(0) as u32;
+        st.profile_id = v.get("profile").and_then(Json::as_str).map(|s| s.to_string());
         st.current_log_id = v.get("currentLogId").and_then(Json::as_str).map(|s| s.to_string());
         st.last_started_at = v.get("lastStartedAt").and_then(Json::as_str).map(|s| s.to_string());
         st.last_finished_at = v.get("lastFinishedAt").and_then(Json::as_str).map(|s| s.to_string());
@@ -781,6 +787,16 @@ mod tests {
         assert!(resolve_log_path(&canon, "..\\state").is_err());
         assert!(resolve_log_path(&canon, "no-existe").is_err());
         let _ = fs::remove_dir_all(&proj);
+    }
+
+    #[test]
+    fn estado_conserva_el_perfil_de_pruebas() {
+        let mut st = RunState::default();
+        st.status = "failed".to_string();
+        st.profile_id = Some("mi-sitio".to_string());
+        let restored = RunState::from_json(&st.to_json());
+        assert_eq!(restored.profile_id.as_deref(), Some("mi-sitio"));
+        assert_eq!(RunState::from_json(&Json::obj(vec![])).profile_id, None);
     }
 
     #[test]
