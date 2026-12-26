@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Behemoth: CLI multiplataforma en Rust para pruebas, calidad y seguridad en 13 dominios ISO, con fail-fast, perfil genérico, perfiles personalizados e instaladores autónomos para Windows, Linux y macOS.">
-  <meta name="theme-color" content="#0c1210">
-  <meta property="og:title" content="Behemoth · Pruebas, calidad y seguridad en un solo comando">
-  <meta property="og:description" content="CLI multiplataforma en Rust std-only para detectar tu stack, preparar una room aislada y ejecutar un plan de 13 dominios ISO con fail-fast y trazabilidad completa.">
+  <meta name="description" content="Behemoth es un CLI en Rust que ejecuta pruebas nativas y de tu proyecto en 13 dominios ISO. Un binario para Windows, Linux y macOS, sin crates externos.">
+  <meta name="theme-color" content="#f7f6f2" id="theme-color">
+  <meta property="og:title" content="Behemoth · Pruebas, calidad y seguridad para tu proyecto">
+  <meta property="og:description" content="Behemoth detecta tu stack, prepara una room aislada y ejecuta pruebas en 13 dominios ISO con fail-fast. Un binario Rust para Windows, Linux y macOS.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://lott-campuzano.github.io/behemoth/">
-  <title>Behemoth · Pruebas, calidad y seguridad en un solo comando</title>
+  <title>Behemoth · Pruebas, calidad y seguridad para tu proyecto</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
@@ -19,10 +19,9 @@
 
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="#inicio" aria-label="Behemoth, ir al inicio">
+      <a class="brand" href="#inicio">
         <span class="brand-mark" aria-hidden="true">B</span>
         <span class="brand-name">Behemoth</span>
-        <span class="brand-tag">CLI</span>
       </a>
 
       <nav class="main-nav" id="nav-principal" aria-label="Navegación principal">
@@ -60,29 +59,28 @@
   </header>
 
   <main id="contenido">
-    <!-- ================================================================
-         Hero
-         ================================================================ -->
     <section class="hero" id="inicio" aria-labelledby="hero-title">
       <div class="container">
         <div class="hero-grid">
           <div class="hero-copy">
-            <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span> v20.12.2026 · Rust std-only · Licencia MIT</p>
-            <h1 id="hero-title">Pruebas, calidad y seguridad en <span class="highlight">un solo comando.</span></h1>
-            <p class="lead">Behemoth es el CLI multiplataforma que detecta tu stack, prepara una room aislada y ejecuta un plan de 13 dominios ISO con fail-fast, trazabilidad completa y reportes listos para tu PR.</p>
+            <p class="hero-meta">v20.12.2026 · Rust sin dependencias externas · Licencia MIT</p>
+            <h1 id="hero-title">Pruebas, calidad y seguridad desde la terminal.</h1>
+            <p class="lead">Behemoth detecta el stack de tu proyecto, prepara una room aislada y ejecuta las pruebas en 13 dominios ISO. Si una falla, se detiene ahí y te dice qué revisar.</p>
             <div class="hero-actions">
-              <a class="button button-primary" href="#inicio-rapido">Empezar en 3 pasos</a>
-              <a class="button button-secondary" href="#comandos">Explorar comandos</a>
+              <a class="button button-primary" href="#inicio-rapido">Instalar y ejecutar</a>
+              <a class="button button-secondary" href="#comandos">Ver comandos</a>
             </div>
             <ul class="hero-badges" aria-label="Compatibilidad">
               <li>Windows</li>
               <li>Linux</li>
               <li>macOS</li>
-              <li>GitHub · GitLab · Bitbucket</li>
+              <li>GitHub Actions</li>
+              <li>GitLab CI</li>
+              <li>Bitbucket Pipelines</li>
             </ul>
           </div>
 
-          <div class="terminal" aria-label="Ejemplo de salida de behemoth -start">
+          <div class="terminal">
             <div class="terminal-bar">
               <div class="terminal-dots" aria-hidden="true">
                 <span></span><span></span><span></span>
@@ -90,18 +88,16 @@
               <span class="terminal-title">behemoth -start</span>
             </div>
             <pre><code><span class="t-prompt">$</span> behemoth -start
-<span class="t-muted">→</span> Proyecto detectado: mi-app <span class="t-dim">(front · Node.js)</span>
-<span class="t-muted">→</span> Perfil: <span class="t-accent">generic</span>
-<span class="t-muted">→</span> Room: local
+<span class="t-muted">Proyecto detectado: mi-app (front · Node.js)
+Perfil: <span class="t-accent">generic</span> · Room: local</span>
 
-<span class="t-pass">[PASS]</span> 06 · Ciberseguridad · native:supply-chain
-<span class="t-pass">[PASS]</span> 06 · Ciberseguridad · native:secrets
-<span class="t-pass">[PASS]</span> 09 · Accesibilidad · native:html-audit
-<span class="t-pass">[PASS]</span> 02 · Calidad de código · project:test
+  <span class="t-pass">[PASS]</span> native:supply-chain
+  <span class="t-pass">[PASS]</span> native:secrets
+  <span class="t-pass">[PASS]</span> native:html-audit
+  <span class="t-pass">[PASS]</span> project:test
 
-<span class="t-accent">Resultado:</span> 4 PASS · 0 FAIL · 0 OMITIDA
-<span class="t-dim">Log: .behemoth/logs/behemoth-room-...log</span>
-Ya puedes realizar tu PR.<span class="t-cursor" aria-hidden="true"></span></code></pre>
+<span class="t-accent">DICTAMEN FINAL: [PASS] — 4 de 4 pruebas aprobadas.</span>
+Ya puedes realizar tu PR.</code></pre>
           </div>
         </div>
 
@@ -115,108 +111,53 @@ Ya puedes realizar tu PR.<span class="t-cursor" aria-hidden="true"></span></code
             <span>Windows, Linux y macOS</span>
           </div>
           <div class="hero-stat">
-            <strong>0 crates</strong>
-            <span>Rust solo con biblioteca estándar</span>
+            <strong>0 crates externos</strong>
+            <span>Rust usa solo la biblioteca estándar</span>
           </div>
           <div class="hero-stat">
-            <strong>100 %</strong>
-            <span>HTML, CSS y JavaScript en este sitio</span>
+            <strong>3 pipelines</strong>
+            <span>GitHub Actions, GitLab CI y Bitbucket</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ================================================================
-         Características
-         ================================================================ -->
     <section class="section" id="caracteristicas" aria-labelledby="caracteristicas-title">
       <div class="container">
         <div class="section-head">
-          <p class="eyebrow">Por qué Behemoth</p>
-          <h2 class="section-title" id="caracteristicas-title">Un guardián para cada PR.</h2>
-          <p class="section-lead">Desde la detección del stack hasta el reporte final: un único binario reúne pruebas nativas, las de tu proyecto y las de tus propios perfiles, sin depender de frameworks externos.</p>
+          <h2 class="section-title" id="caracteristicas-title">Qué revisa Behemoth</h2>
+          <p class="section-lead">Behemoth ejecuta pruebas nativas, las que ya tiene tu proyecto y las que definas en tus perfiles. Todo corre desde el mismo binario y queda registrado en el proyecto.</p>
         </div>
 
         <div class="features-grid">
           <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="4" width="18" height="12" rx="2"/>
-                <path d="M8 20h8M12 16v4"/>
-              </svg>
-            </div>
-            <h3>Multiplataforma real</h3>
-            <p>Un solo binario Rust para Windows, Linux y macOS. Instaladores autónomos construidos desde el release y desinstalación sin dejar rastros.</p>
+            <h3>Windows, Linux y macOS</h3>
+            <p>El mismo binario en los tres sistemas. Los instaladores se generan desde el build release y el desinstalador borra lo que Behemoth agregó al equipo.</p>
           </article>
 
           <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z"/>
-              </svg>
-            </div>
-            <h3>Fail-fast con reporte</h3>
-            <p>Al primer <code>FAIL</code> se detiene y explica dónde, cuándo, cómo y por qué falló, qué prueba quedó pendiente y cómo reanudar con <code>-restart</code>.</p>
+            <h3>Se detiene en el primer fallo</h3>
+            <p>Al primer <code>FAIL</code> muestra qué prueba falló, por qué y cuál quedó pendiente. Con <code>-restart</code> retomas desde ese punto.</p>
           </article>
 
           <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/>
-                <path d="m4.3 7.6 7.7 4.3 7.7-4.3M12 12v9"/>
-              </svg>
-            </div>
-            <h3>13 dominios ISO</h3>
-            <p>UX, calidad de código, seguridad, accesibilidad, resiliencia y más, organizados en 13 dominios alineados con ISO/IEC 25010 y 27001.</p>
+            <h3>13 dominios ISO/IEC 25010 y 27001</h3>
+            <p>UX, calidad de código, seguridad, accesibilidad, resiliencia y ocho dominios más. Cada prueba del catálogo explica qué revisa y cómo se evalúa.</p>
           </article>
 
           <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="2"/>
-                <path d="M8 8h8v8H8zM12 3v5M12 16v5M3 12h5M16 12h5"/>
-              </svg>
-            </div>
-            <h3>Room local o Docker</h3>
-            <p>Entorno aislado y reproducible con <code>auto</code>, <code>local</code> o <code>docker</code>. Edita paquetes, puertos, volúmenes y variables con <code>behemoth -room</code>.</p>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h4M12 12h8"/>
-                <circle cx="16" cy="7" r="2"/>
-                <circle cx="8" cy="17" r="2"/>
-                <circle cx="10" cy="12" r="2"/>
-              </svg>
-            </div>
-            <h3>Perfiles flexibles</h3>
-            <p>El perfil incorporado <code>generic</code> sirve para cualquier tipo de app. Crea, edita y elimina perfiles propios con <code>-program profile</code> y aplícalos con <code>--profile</code>.</p>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/>
-                <path d="M14 3v5h5M8 13h8M8 17h5M8 9h3"/>
-              </svg>
-            </div>
-            <h3>Logs y trazabilidad</h3>
-            <p>Log por proyecto y copia global protegida, ID único por ejecución, reporte JSON, resumen para GitHub Actions y confinamiento estricto del historial.</p>
+            <h3>Perfil genérico y perfiles propios</h3>
+            <p><code>generic</code> cubre front, back, fullstack, static, library y proyectos sin clasificar. Puedes crear perfiles con <code>-program profile</code> y aplicarlos con <code>--profile</code>.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- ================================================================
-         Inicio rápido
-         ================================================================ -->
     <section class="section section-alt" id="inicio-rapido" aria-labelledby="inicio-rapido-title">
       <div class="container">
         <div class="section-head">
-          <p class="eyebrow">Inicio rápido</p>
-          <h2 class="section-title" id="inicio-rapido-title">De cero a tu primer PR en minutos.</h2>
-          <p class="section-lead">Elige tu sistema operativo, instala el binario release y ejecuta Behemoth dentro de la carpeta de tu proyecto. Los paquetes se generan con los scripts de <code>installers/</code> y quedan disponibles como artefactos del workflow «Instaladores Behemoth».</p>
+          <h2 class="section-title" id="inicio-rapido-title">Instalar Behemoth y ejecutar el plan</h2>
+          <p class="section-lead">Elige tu sistema operativo. Los paquetes se generan con los scripts de <code>installers/</code> o se descargan como artefactos del workflow «Instaladores Behemoth».</p>
         </div>
 
         <div class="tabs">
@@ -246,10 +187,10 @@ cargo +stable-x86_64-pc-windows-gnu build --release</code></pre>
               <div class="os-aside">
                 <h3>Qué hace el instalador</h3>
                 <ul>
-                  <li>Instala en <code>%LOCALAPPDATA%\Programs\Behemoth</code> sin pedir permisos de administrador.</li>
+                  <li>Copia el binario, el desinstalador y la documentación en <code>%LOCALAPPDATA%\Programs\Behemoth</code>. No pide administrador.</li>
                   <li>Agrega la carpeta al <code>PATH</code>, crea accesos directos en el menú Inicio y registra Behemoth en Configuración &gt; Aplicaciones.</li>
-                  <li>El ZIP portable incluye <code>install.cmd</code> y <code>uninstall.cmd</code> para instalar y quitar sin rastros.</li>
-                  <li>Los paquetes no están firmados: SmartScreen puede mostrar un aviso de confianza.</li>
+                  <li>El ZIP portable trae <code>install.cmd</code> y <code>uninstall.cmd</code> para instalar y desinstalar.</li>
+                  <li>Los paquetes no tienen firma de código: SmartScreen puede mostrar un aviso.</li>
                 </ul>
               </div>
             </div>
@@ -307,7 +248,7 @@ cargo build --release</code></pre>
                 <ul>
                   <li>El <code>.pkg</code> es universal e instala <code>/usr/local/bin/behemoth</code> y <code>/usr/local/bin/behemoth-uninstall</code>.</li>
                   <li>Si Gatekeeper lo bloquea por no estar firmado: clic derecho &gt; Abrir.</li>
-                  <li>Desinstala sin rastros con <code>sudo behemoth-uninstall</code> (olvida el recibo <code>com.lottcampuzano.behemoth</code>).</li>
+                  <li>Desinstala con <code>sudo behemoth-uninstall</code> (olvida el recibo <code>com.lottcampuzano.behemoth</code>).</li>
                   <li>El <code>.tar.gz</code> se desinstala con <code>./uninstall.sh</code> o <code>./install.sh --uninstall</code>.</li>
                 </ul>
               </div>
@@ -317,36 +258,29 @@ cargo build --release</code></pre>
 
         <div class="quick-steps">
           <article class="step-card">
-            <span class="step-number">01</span>
+            <span class="step-number">Paso 1</span>
             <h3>Prepara el entorno</h3>
-            <p>Sin Docker: <code>behemoth -unbox -nd</code>. Con Docker: <code>behemoth -unbox -hd</code>. Revisa el estado con <code>behemoth -unbox --status</code>.</p>
-            <p>La room por defecto queda lista para ejecutar pruebas en local o en contenedor.</p>
+            <p>Sin Docker usa <code>behemoth -unbox -nd</code>; con Docker, <code>behemoth -unbox -hd</code>. El estado queda en <code>~/.behemoth/unbox.json</code> y lo consultas con <code>behemoth -unbox --status</code>.</p>
           </article>
           <article class="step-card">
-            <span class="step-number">02</span>
+            <span class="step-number">Paso 2</span>
             <h3>Ejecuta las pruebas</h3>
-            <p>Dentro de tu proyecto: <code>behemoth -start</code>. Usa <code>--plan</code> para ver el plan sin ejecutarlo o <code>--profile</code> para elegir un perfil.</p>
-            <p>Behemoth detecta el stack, prepara la room y el servidor, y se detiene ante el primer fallo.</p>
+            <p>Entra en la carpeta del proyecto y ejecuta <code>behemoth -start</code>. Con <code>--plan</code> ves qué pruebas se ejecutarán sin lanzarlas; con <code>--profile</code> eliges un perfil.</p>
           </article>
           <article class="step-card">
-            <span class="step-number">03</span>
-            <h3>Revisa y comparte</h3>
-            <p>Consulta el historial con <code>behemoth -history</code> y comparte <code>.behemoth/report.json</code>. Si todo pasa, verás: <strong>Ya puedes realizar tu PR.</strong></p>
-            <p>En CI, la tabla de resultados se publica en <code>GITHUB_STEP_SUMMARY</code>.</p>
+            <span class="step-number">Paso 3</span>
+            <h3>Revisa el resultado</h3>
+            <p><code>behemoth -history</code> lista las ejecuciones del proyecto y <code>.behemoth/report.json</code> guarda el detalle. Si todo pasa verás «Ya puedes realizar tu PR.». Con <code>--ci</code> también se publica una tabla en <code>GITHUB_STEP_SUMMARY</code>.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- ================================================================
-         Capturas
-         ================================================================ -->
     <section class="section" id="capturas" aria-labelledby="capturas-title">
       <div class="container">
         <div class="section-head">
-          <p class="eyebrow">Capturas reales</p>
-          <h2 class="section-title" id="capturas-title">Así se ve Behemoth en la terminal.</h2>
-          <p class="section-lead">Sin emojis y con resultados explícitos: <code>PASS</code>, <code>FAIL</code>, <code>OMITIDA</code> o <code>PENDIENTE</code>. Haz clic en cualquier captura para verla completa.</p>
+          <h2 class="section-title" id="capturas-title">Capturas de la CLI</h2>
+          <p class="section-lead">Salida real de Behemoth en la terminal. Los resultados aparecen como <code>PASS</code>, <code>FAIL</code>, <code>OMITIDA</code> o <code>PENDIENTE</code>. Haz clic en una captura para verla completa.</p>
         </div>
 
         <div class="shots-grid">
@@ -413,37 +347,29 @@ cargo build --release</code></pre>
       </div>
     </section>
 
-    <!-- ================================================================
-         Flujo de trabajo y logs
-         ================================================================ -->
     <section class="section section-alt" id="flujo" aria-labelledby="flujo-title">
       <div class="container">
         <div class="section-head">
-          <p class="eyebrow">Cómo funciona</p>
-          <h2 class="section-title" id="flujo-title">Un ciclo claro: ejecutar, entender y reintentar.</h2>
-          <p class="section-lead">Behemoth no oculta los fallos ni reinicia a ciegas: cada ejecución deja evidencia y cada reintento tiene una regla explícita.</p>
+          <h2 class="section-title" id="flujo-title">Cómo funciona una ejecución</h2>
+          <p class="section-lead">Cada ejecución deja rastro de lo que pasó. Los reintentos tienen una regla fija para que no se reinicie todo sin querer.</p>
         </div>
 
         <div class="flow-grid">
           <article class="flow-card">
-            <span class="step-number">01</span>
             <h3>Ejecuta</h3>
             <p><code>behemoth -start</code> resuelve el contexto, detecta el stack, prepara la room y el servidor, y lanza el plan con fail-fast.</p>
           </article>
           <article class="flow-card">
-            <span class="step-number">02</span>
-            <h3>Entiende el fallo</h3>
-            <p>El reporte muestra dónde, cuándo, cómo y por qué falló, además de la prueba posterior que no llegó a ejecutarse.</p>
+            <h3>Si una prueba falla</h3>
+            <p>El reporte dice qué prueba falló, por qué, y cuál quedó sin ejecutar.</p>
           </article>
           <article class="flow-card">
-            <span class="step-number">03</span>
             <h3>Reanuda o reinicia</h3>
-            <p><code>-restart</code> permite 2 reinicios parciales; el 3.º ejecuta todo de nuevo. <code>-fix</code> fuerza un reinicio limpio en cualquier momento. Ambos conservan el último perfil.</p>
+            <p><code>-restart</code> permite 2 reinicios parciales; el tercero ejecuta el programa completo de nuevo. <code>-fix</code> fuerza un reinicio limpio cuando lo necesites. Los dos conservan el último perfil.</p>
           </article>
           <article class="flow-card">
-            <span class="step-number">04</span>
-            <h3>Detente con seguridad</h3>
-            <p><code>-stop</code> es la parada de emergencia: detiene los procesos de prueba y la room sin romper Behemoth ni modificar tu proyecto.</p>
+            <h3>Detén el proceso</h3>
+            <p><code>-stop</code> detiene los procesos de prueba y la room. No modifica tu proyecto.</p>
           </article>
         </div>
 
@@ -451,16 +377,16 @@ cargo build --release</code></pre>
           <div>
             <h3 class="sub-title">Logs y trazabilidad</h3>
             <ul class="check-list">
-              <li><strong>Log del proyecto:</strong> <code>&lt;proyecto&gt;/.behemoth/logs/&lt;ID&gt;.log</code>, visible solo con <code>behemoth -history</code> dentro de ese proyecto.</li>
-              <li><strong>Copia global protegida:</strong> en <code>&lt;Documentos&gt;/Behemoth/logs/&lt;ID&gt;.log</code> con permisos restringidos. <code>-history</code> nunca lee la carpeta global ni logs de otros proyectos.</li>
-              <li><strong>ID exacto y no repetible:</strong> <code>IDcuarto-IDusuario-AAAAMMDD-HHMMSS</code> en UTC; si dos ejecuciones coinciden en el segundo se añade <code>-2</code>, <code>-3</code>, etc.</li>
-              <li><strong>Contexto completo:</strong> fecha y hora con segundos, usuario, sesión, perfil, máquina, IDE detectado, room y ruta del proyecto, sin códigos ANSI.</li>
-              <li><strong>Reportes:</strong> <code>.behemoth/report.json</code>, ruta personalizable con <code>--report</code> y resumen Markdown en <code>GITHUB_STEP_SUMMARY</code> con <code>--ci</code>.</li>
+              <li>El log del proyecto se guarda en <code>&lt;proyecto&gt;/.behemoth/logs/&lt;ID&gt;.log</code> y solo se consulta con <code>behemoth -history</code> dentro de ese proyecto.</li>
+              <li>Hay una copia global en <code>&lt;Documentos&gt;/Behemoth/logs/&lt;ID&gt;.log</code> con permisos restringidos. <code>-history</code> no lee la carpeta global ni logs de otros proyectos.</li>
+              <li>Cada ID es único: <code>IDcuarto-IDusuario-AAAAMMDD-HHMMSS</code> en UTC. Si dos ejecuciones caen en el mismo segundo se añade <code>-2</code>, <code>-3</code>, etc.</li>
+              <li>El log incluye fecha y hora con segundos, usuario, sesión, perfil, máquina, IDE detectado, room y ruta del proyecto, sin códigos ANSI.</li>
+              <li>El reporte se guarda en <code>.behemoth/report.json</code>; puedes cambiar la ruta con <code>--report</code>. Con <code>--ci</code> se publica un resumen Markdown en <code>GITHUB_STEP_SUMMARY</code>.</li>
             </ul>
           </div>
           <div class="code-block">
             <div class="code-head">
-              <span class="code-label">Historial confinado</span>
+              <span class="code-label">Historial del proyecto</span>
               <button class="copy-button" type="button" data-copy="history-commands" aria-label="Copiar comandos de historial">Copiar</button>
             </div>
             <pre><code id="history-commands"># Lista las ejecuciones del proyecto actual
@@ -482,15 +408,11 @@ behemoth -fix</code></pre>
       </div>
     </section>
 
-    <!-- ================================================================
-         Comandos
-         ================================================================ -->
     <section class="section" id="comandos" aria-labelledby="comandos-title">
       <div class="container">
         <div class="section-head">
-          <p class="eyebrow">Referencia de comandos</p>
-          <h2 class="section-title" id="comandos-title">Todo Behemoth, a un comando de distancia.</h2>
-          <p class="section-lead">Filtra la tabla por comando o por lo que quieres hacer. Behemoth funciona fuera de un proyecto solo con las acciones permitidas.</p>
+          <h2 class="section-title" id="comandos-title">Referencia de comandos</h2>
+          <p class="section-lead">Filtra por comando o por lo que quieres hacer. Algunos comandos funcionan fuera de un proyecto; la tabla indica cuáles.</p>
         </div>
 
         <div class="command-toolbar">
@@ -500,7 +422,7 @@ behemoth -fix</code></pre>
               <path d="m20 20-3.5-3.5"/>
             </svg>
             <label class="visually-hidden" for="command-filter">Buscar comando</label>
-            <input type="search" id="command-filter" placeholder="Buscar: perfil, room, historial, alertas…" autocomplete="off">
+            <input type="search" id="command-filter" name="q" placeholder="Buscar: perfil, room, historial, alertas…" autocomplete="off" spellcheck="false">
           </div>
           <p class="command-count" id="command-count" aria-live="polite">15 comandos disponibles</p>
         </div>
@@ -511,7 +433,7 @@ behemoth -fix</code></pre>
               <tr>
                 <th scope="col">Comando</th>
                 <th scope="col">Qué hace</th>
-                <th scope="col">¿Fuera de un proyecto?</th>
+                <th scope="col">Fuera de un proyecto</th>
               </tr>
             </thead>
             <tbody>
@@ -542,12 +464,12 @@ behemoth -fix</code></pre>
               </tr>
               <tr data-command="behemoth -history show latest json">
                 <td><code class="command-name">behemoth -history [show &lt;id|latest&gt; | --json]</code></td>
-                <td>Historial de logs del proyecto actual, siempre confinado a <code>&lt;proyecto&gt;/.behemoth/logs/</code>.</td>
+                <td>Lista y muestra los logs del proyecto actual. Solo lee <code>&lt;proyecto&gt;/.behemoth/logs/</code>.</td>
                 <td><span class="scope-badge scope-no">No</span></td>
               </tr>
               <tr data-command="behemoth -explore">
                 <td><code class="command-name">behemoth -explore</code></td>
-                <td>Exploración completa: tecnologías, dependencias, herramientas instaladas y todas las pruebas ejecutables.</td>
+                <td>Muestra tecnologías, dependencias, herramientas instaladas y todas las pruebas ejecutables.</td>
                 <td><span class="scope-badge scope-yes">Sí</span></td>
               </tr>
               <tr data-command="behemoth -program catalogo dominios">
@@ -557,12 +479,12 @@ behemoth -fix</code></pre>
               </tr>
               <tr data-command="behemoth -program profile perfil list show create edit delete reset">
                 <td><code class="command-name">behemoth -program profile &lt;subcomando&gt;</code></td>
-                <td>Gestión de perfiles: <code>list</code>, <code>show</code>, <code>create</code>, <code>edit</code>, <code>delete</code>/<code>remove</code>, <code>reset</code>, <code>path</code>, <code>help</code> y <code>--json</code>.</td>
+                <td>Crea, edita, elimina y consulta perfiles: <code>list</code>, <code>show</code>, <code>create</code>, <code>edit</code>, <code>delete</code>/<code>remove</code>, <code>reset</code>, <code>path</code>, <code>help</code> y <code>--json</code>.</td>
                 <td><span class="scope-badge scope-yes">Sí</span></td>
               </tr>
               <tr data-command="behemoth -room show status dockerfile edit set add remove start stop apply reset">
                 <td><code class="command-name">behemoth -room [subcomando]</code></td>
-                <td>Información y edición granular de la room: modo, imagen, paquetes, entorno, puertos, montajes, Dockerfile y ciclo de vida.</td>
+                <td>Consulta y edita la room: modo, imagen, paquetes, entorno, puertos, montajes, Dockerfile y ciclo de vida.</td>
                 <td><span class="scope-badge scope-partial">Parcial</span></td>
               </tr>
               <tr data-command="behemoth -unbox no docker have docker status">
@@ -572,7 +494,7 @@ behemoth -fix</code></pre>
               </tr>
               <tr data-command="behemoth -help version">
                 <td><code class="command-name">behemoth -help [comando]</code> · <code class="command-name">--version</code></td>
-                <td>Ayuda general o detallada de un comando y versión actual <code>20.12.2026</code>.</td>
+                <td>Ayuda general o de un comando; <code>--version</code> muestra la versión actual (20.12.2026).</td>
                 <td><span class="scope-badge scope-yes">Sí</span></td>
               </tr>
               <tr data-command="behemoth -alert alerts approve deny edit agentes ia">
@@ -597,7 +519,7 @@ behemoth -fix</code></pre>
           </table>
         </div>
 
-        <h3 class="options-title">Opciones que más vas a usar</h3>
+        <h3 class="options-title">Opciones frecuentes</h3>
         <ul class="options-grid">
           <li><code>--full</code> <span>incluye pruebas largas o dependientes de red</span></li>
           <li><code>--ci</code> <span>escribe el resumen en <code>GITHUB_STEP_SUMMARY</code></span></li>
@@ -622,33 +544,29 @@ behemoth -fix</code></pre>
       </div>
     </section>
 
-    <!-- ================================================================
-         Perfiles
-         ================================================================ -->
     <section class="section section-alt" id="perfiles" aria-labelledby="perfiles-title">
       <div class="container">
         <div class="section-head">
-          <p class="eyebrow">Perfiles de pruebas</p>
-          <h2 class="section-title" id="perfiles-title">Un perfil genérico. Tus reglas cuando las necesites.</h2>
-          <p class="section-lead">Behemoth ya no incrusta packs de proyectos concretos: el perfil incorporado <code>generic</code> se adapta a cualquier aplicación y tú puedes crear perfiles propios para tu equipo o tu stack.</p>
+          <h2 class="section-title" id="perfiles-title">Perfiles de pruebas</h2>
+          <p class="section-lead">El perfil incorporado <code>generic</code> cubre cualquier tipo de aplicación. Si tu equipo necesita pruebas propias, puedes crear perfiles y aplicarlos con <code>--profile</code>.</p>
         </div>
 
         <div class="split split-wide-left">
           <div>
-            <h3 class="sub-title">Incluido para cualquier proyecto</h3>
+            <h3 class="sub-title">Qué trae el perfil <code>generic</code></h3>
             <ul class="check-list">
-              <li><strong><code>generic</code> por defecto:</strong> cubre los tipos <code>front</code>, <code>back</code>, <code>fullstack</code>, <code>static</code>, <code>library</code> y <code>unknown</code> (<code>any</code>).</li>
-              <li><strong>Pruebas nativas:</strong> supply-chain y anti-malware, secretos expuestos, auditoría HTML de accesibilidad y seguridad, y enlaces locales.</li>
-              <li><strong>Pruebas detectadas:</strong> <code>npm test</code>, <code>cargo test</code>, <code>go test ./...</code>, <code>pytest</code>, PHPUnit, Maven/Gradle y Playwright propio del proyecto.</li>
-              <li><strong>Perfiles propios:</strong> añaden comandos con requisitos, timeout y dominio ISO configurables; se aplican con <code>behemoth -start --profile &lt;id&gt;</code>.</li>
-              <li><strong>Persistencia global:</strong> se guardan en <code>~/.behemoth/profiles.json</code> o <code>BEHEMOTH_HOME/profiles.json</code>, y los desinstaladores los eliminan.</li>
+              <li>Se aplica por defecto y cubre los tipos <code>front</code>, <code>back</code>, <code>fullstack</code>, <code>static</code>, <code>library</code> y <code>unknown</code> (<code>any</code>).</li>
+              <li>Ejecuta pruebas nativas: supply-chain y anti-malware, secretos expuestos, auditoría HTML de accesibilidad y seguridad, y enlaces locales.</li>
+              <li>Detecta y ejecuta las pruebas de tu proyecto: <code>npm test</code>, <code>cargo test</code>, <code>go test ./...</code>, <code>pytest</code>, PHPUnit, Maven/Gradle y Playwright.</li>
+              <li>Los perfiles propios añaden comandos con requisitos, timeout y dominio ISO configurables. Se aplican con <code>behemoth -start --profile &lt;id&gt;</code>.</li>
+              <li>Los perfiles se guardan en <code>~/.behemoth/profiles.json</code> o <code>BEHEMOTH_HOME/profiles.json</code>. Los desinstaladores borran ese archivo.</li>
             </ul>
           </div>
 
           <div class="profile-code">
             <div class="code-block">
               <div class="code-head">
-                <span class="code-label">CRUD de perfiles</span>
+                <span class="code-label">Crear, editar y borrar perfiles</span>
                 <button class="copy-button" type="button" data-copy="profile-commands" aria-label="Copiar comandos de perfiles">Copiar</button>
               </div>
               <pre><code id="profile-commands">behemoth -program profile list
@@ -679,25 +597,21 @@ behemoth -start --profile api</code></pre>
             <p>No se puede crear, editar ni eliminar con su identificador reservado. El alias <code>perfil</code> funciona igual que <code>profile</code>.</p>
           </article>
           <article class="mini-card">
-            <h3>Requisitos explícitos</h3>
-            <p>Las pruebas que requieren <code>node_modules</code>, <code>dist/</code>, servidor o navegador se marcan como <code>OMITIDA</code> con aviso si faltan. Las largas o de red solo se ejecutan con <code>--full</code>.</p>
+            <h3>Requisitos</h3>
+            <p>Si faltan <code>node_modules</code>, <code>dist/</code>, servidor o navegador, la prueba se marca como <code>OMITIDA</code> con un aviso. Las pruebas largas o de red solo corren con <code>--full</code>.</p>
           </article>
           <article class="mini-card">
-            <h3>Continuidad y salida máquina</h3>
-            <p><code>-restart</code> y <code>-fix</code> conservan el último perfil usado salvo que indiques otro. Los subcomandos aceptan <code>--json</code> para integrarse con scripts y agentes.</p>
+            <h3>Reintentos y salida JSON</h3>
+            <p><code>-restart</code> y <code>-fix</code> conservan el último perfil salvo que pases otro con <code>--profile</code>. Los subcomandos aceptan <code>--json</code> para scripts y agentes.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- ================================================================
-         Dominios
-         ================================================================ -->
     <section class="section" id="dominios" aria-labelledby="dominios-title">
       <div class="container">
         <div class="section-head">
-          <p class="eyebrow">Cobertura ISO</p>
-          <h2 class="section-title" id="dominios-title">13 dominios, una sola puerta de calidad.</h2>
+          <h2 class="section-title" id="dominios-title">Los 13 dominios</h2>
           <p class="section-lead">Cada prueba del catálogo pertenece a un dominio y explica qué busca, cómo se evalúa, cuándo se ejecuta y por qué. Consulta el detalle con <code>behemoth -program</code> o filtra con <code>--dominio N</code>.</p>
         </div>
 
@@ -770,7 +684,7 @@ behemoth -start --profile api</code></pre>
         </ol>
 
         <div class="native-strip">
-          <h3>Pruebas nativas principales</h3>
+          <h3>Pruebas nativas</h3>
           <ul class="pill-list">
             <li>Anti-malware y supply chain</li>
             <li>Secretos y archivos sensibles</li>
@@ -783,29 +697,25 @@ behemoth -start --profile api</code></pre>
       </div>
     </section>
 
-    <!-- ================================================================
-         Integración continua y agentes de IA
-         ================================================================ -->
     <section class="section section-alt" id="integracion" aria-labelledby="integracion-title">
       <div class="container">
         <div class="section-head">
-          <p class="eyebrow">Flujo de trabajo</p>
-          <h2 class="section-title" id="integracion-title">Hecho para tu CI y para agentes de IA.</h2>
-          <p class="section-lead">Los mismos resultados que ves en tu terminal se publican como evidencia en tu pipeline y quedan bajo revisión humana cuando trabaja un agente.</p>
+          <h2 class="section-title" id="integracion-title">Integración continua y agentes de IA</h2>
+          <p class="section-lead">Los resultados que ves en la terminal también quedan en tu pipeline, y los cambios de un agente de IA pasan por revisión humana.</p>
         </div>
 
         <div class="duo-grid">
           <article class="info-card">
             <h3>Integración continua con auto-merge</h3>
-            <p>Tres pipelines equivalentes compilan Behemoth, ejecutan todas las pruebas y solo fusionan cuando todo está en verde.</p>
+            <p>Los tres pipelines compilan Behemoth, ejecutan todas las pruebas y solo fusionan cuando todo pasa.</p>
             <ul class="check-list">
-              <li><strong>GitHub Actions:</strong> matriz Ubuntu, Windows y macOS con Rust y Node.js 22; job de auto-merge en PR.</li>
-              <li><strong>GitLab CI y Bitbucket Pipelines:</strong> pipelines equivalentes para Linux y Windows con auto-merge de MR/PR.</li>
-              <li><strong>Evidencia:</strong> tabla en <code>GITHUB_STEP_SUMMARY</code>, logs, reporte JSON y artefactos por ejecución.</li>
+              <li>GitHub Actions ejecuta en Ubuntu, Windows y macOS con Rust y Node.js 22, y tiene un job de auto-merge para PR.</li>
+              <li>GitLab CI y Bitbucket Pipelines hacen lo mismo en Linux y Windows con auto-merge de MR/PR.</li>
+              <li>Cada ejecución deja una tabla en <code>GITHUB_STEP_SUMMARY</code>, logs, reporte JSON y artefactos.</li>
             </ul>
             <div class="code-block">
               <div class="code-head">
-                <span class="code-label">Reproducir en local</span>
+                <span class="code-label">Ejecutar en local</span>
                 <button class="copy-button" type="button" data-copy="ci-command" aria-label="Copiar comando de CI local">Copiar</button>
               </div>
               <pre><code id="ci-command">BEHEMOTH_ROOM_MODE=local behemoth -start --no-server --ci</code></pre>
@@ -816,9 +726,9 @@ behemoth -start --profile api</code></pre>
             <h3>Alertas para agentes de IA</h3>
             <p>Si Behemoth detecta OpenCode, Claude Code, Cursor, Codex, Aider u otro agente, activa un buzón local y exige avisar por cada cambio.</p>
             <ul class="check-list">
-              <li><strong>Buzón local:</strong> <code>&lt;proyecto&gt;/.behemoth/ai/</code> o estado del usuario fuera de un proyecto.</li>
-              <li><strong>Revisión humana:</strong> estados <code>informativa</code>, <code>pendiente</code>, <code>aprobado</code>, <code>negado</code> y <code>editado</code>.</li>
-              <li><strong>Sin ruido en CI:</strong> en GitHub Actions, GitLab CI o Bitbucket el protocolo se desactiva automáticamente.</li>
+              <li>El buzón vive en <code>&lt;proyecto&gt;/.behemoth/ai/</code>; fuera de un proyecto, en el estado del usuario.</li>
+              <li>Los estados son <code>informativa</code>, <code>pendiente</code>, <code>aprobado</code>, <code>negado</code> y <code>editado</code>.</li>
+              <li>En GitHub Actions, GitLab CI o Bitbucket el protocolo se desactiva automáticamente.</li>
             </ul>
             <div class="code-block">
               <div class="code-head">
@@ -835,15 +745,11 @@ behemoth -deny AI-0003 "No cambies la imagen base"</code></pre>
       </div>
     </section>
 
-    <!-- ================================================================
-         Instalación
-         ================================================================ -->
     <section class="section" id="instalacion" aria-labelledby="instalacion-title">
       <div class="container">
         <div class="section-head">
-          <p class="eyebrow">Instaladores autónomos</p>
-          <h2 class="section-title" id="instalacion-title">Instala una vez. Desinstala sin dejar rastro.</h2>
-          <p class="section-lead">Los instaladores se construyen desde el binario release y no necesitan Wrench ni clonar el repositorio. La guía completa está en <a href="https://github.com/Lott-Campuzano/behemoth/blob/main/installers/common/INSTALACION.txt" target="_blank" rel="noopener noreferrer">INSTALACION.txt</a>.</p>
+          <h2 class="section-title" id="instalacion-title">Instaladores y desinstalación</h2>
+          <p class="section-lead">Los instaladores usan el binario release y no necesitan Wrench ni clonar el repositorio. La guía completa está en <a href="https://github.com/Lott-Campuzano/behemoth/blob/main/installers/common/INSTALACION.txt" target="_blank" rel="noopener noreferrer">INSTALACION.txt</a>.</p>
         </div>
 
         <div class="os-cards">
@@ -926,80 +832,62 @@ bash installers/macos/build-macos.sh
           </div>
 
           <div class="uninstall-card">
-            <h3>Qué elimina la desinstalación</h3>
-            <p>Un único desinstalador limpia todo lo que Behemoth pudo dejar en el equipo, sin tocar tus proyectos si así lo pides.</p>
+            <h3>Qué borra el desinstalador</h3>
+            <p>El desinstalador recorre el equipo y elimina lo que Behemoth haya dejado:</p>
             <ul class="check-list">
-              <li>Binario release, lanzador <code>behemoth-uninstall</code> y documentación instalada.</li>
-              <li>Entradas del <code>PATH</code>, accesos directos, registro de Aplicaciones y recibos <code>.deb</code>/<code>.pkg</code>.</li>
-              <li><code>~/.behemoth</code> (incluido <code>profiles.json</code>), alertas de IA y logs globales.</li>
-              <li>Temporales <code>behemoth-*</code>, contenedores e imagen Docker de Behemoth (<code>behemoth.room=true</code>, <code>behemoth-room:local</code>).</li>
-              <li>Directorios <code>.behemoth</code> de los proyectos encontrados.</li>
+              <li>El binario release, el lanzador <code>behemoth-uninstall</code> y la documentación instalada.</li>
+              <li>Las entradas del <code>PATH</code>, accesos directos, el registro de Aplicaciones y los recibos <code>.deb</code> o <code>.pkg</code>.</li>
+              <li><code>~/.behemoth</code> (incluido <code>profiles.json</code>), las alertas de IA y los logs globales.</li>
+              <li>Los temporales <code>behemoth-*</code>, los contenedores y la imagen Docker de Behemoth (<code>behemoth.room=true</code>, <code>behemoth-room:local</code>).</li>
+              <li>Los directorios <code>.behemoth</code> de los proyectos que encuentre.</li>
             </ul>
             <div class="callout">
-              <strong>Opciones de limpieza:</strong> <code>--keep-project-data</code> conserva los <code>.behemoth</code> de proyectos y <code>--keep-docker</code> conserva los recursos Docker de Behemoth. Nunca desinstala Docker ni elimina imágenes base ajenas.
+              <strong>Opciones de limpieza:</strong> <code>--keep-project-data</code> conserva los <code>.behemoth</code> de los proyectos y <code>--keep-docker</code> los recursos Docker de Behemoth. Nunca desinstala Docker ni borra imágenes base ajenas.
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ================================================================
-         Preguntas frecuentes
-         ================================================================ -->
     <section class="section section-alt" id="faq" aria-labelledby="faq-title">
       <div class="container">
         <div class="section-head">
-          <p class="eyebrow">Preguntas frecuentes</p>
-          <h2 class="section-title" id="faq-title">Lo que suelen preguntar antes de empezar.</h2>
+          <h2 class="section-title" id="faq-title">Preguntas frecuentes</h2>
         </div>
 
         <div class="faq-list">
           <details class="faq-item" open>
             <summary>¿Necesito Node.js para usar Behemoth?</summary>
             <div class="faq-answer">
-              <p>No. Behemoth es un binario Rust escrito solo con la biblioteca estándar, sin crates externos. Node.js, git, cargo, Python o Docker se usan únicamente si tu proyecto o la room los necesitan.</p>
+              <p>No. Behemoth es un binario Rust que usa solo la biblioteca estándar. Node.js, git, cargo, Python o Docker solo hacen falta si tu proyecto o la room los usan.</p>
             </div>
           </details>
 
           <details class="faq-item">
             <summary>¿Puedo ejecutar Behemoth fuera de un proyecto?</summary>
             <div class="faq-answer">
-              <p>Sí, para ayuda, catálogo, perfiles, exploración, alertas, estado de <code>-unbox</code> y configuración de la room. Los comandos que inician, detienen o continúan el programa de pruebas (<code>-start</code>, <code>-restart</code>, <code>-stop</code>, <code>-fix</code> e <code>-history</code>) se rechazan con un mensaje explicativo.</p>
+              <p>Sí: la ayuda, el catálogo, los perfiles, la exploración, las alertas, el estado de <code>-unbox</code> y la configuración de la room funcionan en cualquier carpeta. <code>-start</code>, <code>-restart</code>, <code>-stop</code>, <code>-fix</code> e <code>-history</code> se rechazan con un mensaje que explica por qué.</p>
             </div>
           </details>
 
           <details class="faq-item">
             <summary>¿Dónde se guardan los logs y los perfiles?</summary>
             <div class="faq-answer">
-              <p>Los logs del proyecto viven en <code>&lt;proyecto&gt;/.behemoth/logs/</code> y se consultan solo con <code>behemoth -history</code>. La copia global se guarda en <code>Documentos/Behemoth/logs</code> con permisos restringidos. Los perfiles personalizados están en <code>~/.behemoth/profiles.json</code> o <code>BEHEMOTH_HOME/profiles.json</code>. Los desinstaladores eliminan todo ello.</p>
+              <p>Los logs del proyecto están en <code>&lt;proyecto&gt;/.behemoth/logs/</code> y solo se leen con <code>behemoth -history</code>. La copia global vive en <code>Documentos/Behemoth/logs</code> con permisos restringidos. Los perfiles propios están en <code>~/.behemoth/profiles.json</code> o <code>BEHEMOTH_HOME/profiles.json</code>. Los desinstaladores borran todo eso.</p>
             </div>
           </details>
 
           <details class="faq-item">
             <summary>¿Cómo funcionan los reintentos?</summary>
             <div class="faq-answer">
-              <p><code>behemoth -restart</code> reanuda desde la prueba que falló y permite hasta 2 reinicios parciales; el tercero reinicia todo el programa y devuelve el contador a <code>0/2</code>. <code>behemoth -fix</code> fuerza un reinicio completo y limpio en cualquier momento. Ambos conservan el último perfil usado salvo que indiques <code>--profile</code>.</p>
+              <p><code>behemoth -restart</code> reanuda desde la prueba que falló y admite hasta 2 reinicios parciales; el tercero reinicia el programa completo y vuelve a <code>0/2</code>. <code>behemoth -fix</code> fuerza un reinicio limpio cuando quieras. Los dos conservan el último perfil salvo que pases <code>--profile</code>.</p>
             </div>
           </details>
 
           <details class="faq-item">
             <summary>¿Cómo creo mis propias pruebas?</summary>
             <div class="faq-answer">
-              <p>Usa <code>behemoth -program profile create &lt;id&gt;</code> con <code>--command</code>, <code>--kind</code>, <code>--description</code> y las opciones de requisitos, timeout y dominio. Puedes editarlas con <code>edit</code>, eliminarlas con <code>delete</code> y verlas con <code>list</code> o <code>show</code>. El perfil <code>generic</code> está protegido.</p>
-            </div>
-          </details>
-
-          <details class="faq-item">
-            <summary>¿Los instaladores están firmados?</summary>
-            <div class="faq-answer">
-              <p>No están firmados con certificados de código. Windows SmartScreen puede pedir confirmación y macOS Gatekeeper puede bloquear el <code>.pkg</code>; en ese caso abre el archivo con clic derecho &gt; Abrir.</p>
-            </div>
-          </details>
-
-          <details class="faq-item">
-            <summary>¿Cómo lo integro en mi integración continua?</summary>
-            <div class="faq-answer">
-              <p>El repositorio incluye pipelines equivalentes para GitHub Actions, GitLab CI y Bitbucket Pipelines, con auto-merge solo si todo pasa. También hay plantillas listas para usar en <code>templates/test-gate.yml</code> y <code>templates/.coderabbit.yaml</code>.</p>
+              <p>Ejecuta <code>behemoth -program profile create &lt;id&gt;</code> con <code>--command</code>, <code>--kind</code>, <code>--description</code> y las opciones de requisitos, timeout y dominio. Después puedes usar <code>edit</code>, <code>delete</code>, <code>list</code> o <code>show</code>. El perfil <code>generic</code> está protegido.</p>
             </div>
           </details>
         </div>
@@ -1011,15 +899,15 @@ bash installers/macos/build-macos.sh
     <div class="container">
       <div class="footer-grid">
         <div class="footer-brand">
-          <a class="brand" href="#inicio" aria-label="Behemoth, volver al inicio">
+          <a class="brand" href="#inicio">
             <span class="brand-mark" aria-hidden="true">B</span>
             <span class="brand-name">Behemoth</span>
           </a>
-          <p>CLI unificado de pruebas, calidad y seguridad para proyectos de software. Rust std-only, multiplataforma y con licencia MIT.</p>
+          <p>CLI de pruebas, calidad y seguridad para proyectos de software. Rust sin dependencias externas, multiplataforma y con licencia MIT.</p>
         </div>
 
         <div class="footer-col">
-          <h3>Producto</h3>
+          <h3>En esta página</h3>
           <ul>
             <li><a href="#inicio-rapido">Inicio rápido</a></li>
             <li><a href="#capturas">Capturas</a></li>
@@ -1054,7 +942,7 @@ bash installers/macos/build-macos.sh
 
       <div class="footer-bottom">
         <p>© <span id="current-year">2026</span> Lott-Campuzano · Licencia MIT · Versión 20.12.2026</p>
-        <p>Sitio estático hecho con HTML, CSS y JavaScript. Sin frameworks ni dependencias.</p>
+        <p>Sitio estático en HTML, CSS y JavaScript.</p>
       </div>
     </div>
   </footer>

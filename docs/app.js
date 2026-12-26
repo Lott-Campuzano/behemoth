@@ -9,7 +9,6 @@
   const header = document.querySelector(".site-header");
   const backToTop = document.getElementById("back-to-top");
   const toast = document.getElementById("toast");
-  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let toastTimer = 0;
 
   /* ---------- Tema claro / oscuro ---------- */
@@ -127,6 +126,7 @@
         const panel = document.getElementById(item.getAttribute("aria-controls"));
         if (panel) panel.hidden = !selected;
       });
+      syncScrollRegions();
       if (moveFocus) tab.focus();
     }
 
@@ -295,11 +295,37 @@
     sections.forEach((section) => observer.observe(section));
   }
 
+  /* ---------- Regiones desplazables accesibles ---------- */
+  const scrollRegions = Array.from(document.querySelectorAll(".terminal pre, .code-block pre, .table-wrap"));
+
+  function syncScrollRegions() {
+    scrollRegions.forEach((region) => {
+      const scrollable = region.scrollWidth > region.clientWidth + 1;
+      if (scrollable) {
+        if (!region.hasAttribute("tabindex")) region.setAttribute("tabindex", "0");
+        if (!region.hasAttribute("role")) region.setAttribute("role", "region");
+        if (!region.hasAttribute("aria-label")) {
+          const block = region.closest(".code-block, .terminal");
+          const label = block ? block.querySelector(".code-label, .terminal-title") : null;
+          const name = label
+            ? label.textContent.trim()
+            : region.classList.contains("table-wrap")
+              ? "Tabla de comandos"
+              : "Contenido desplazable";
+          region.setAttribute("aria-label", name);
+        }
+      } else {
+        region.removeAttribute("tabindex");
+        region.removeAttribute("role");
+        region.removeAttribute("aria-label");
+      }
+    });
+  }
+
+  syncScrollRegions();
+  window.addEventListener("resize", syncScrollRegions);
+
   /* ---------- Año del pie de página ---------- */
   const year = document.getElementById("current-year");
   if (year) year.textContent = String(new Date().getFullYear());
-
-  if (prefersReducedMotion) {
-    document.documentElement.classList.add("reduced-motion");
-  }
 })();
