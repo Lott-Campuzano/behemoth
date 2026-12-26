@@ -4,6 +4,7 @@
 
 Se ejecuta desde la terminal dentro de la carpeta del proyecto: detecta el stack, prepara la *room* de pruebas (local o Docker), selecciona las pruebas relevantes, las ejecuta con **fail-fast**, muestra qué evalúa cada una y por qué, y guarda un log trazable. Incluye el perfil de pruebas incorporado `generic`, válido para cualquier tipo de aplicación, y permite crear, editar y eliminar perfiles propios con `behemoth -program profile`.
 
+- **Sitio web y documentación:** https://lott-campuzano.github.io/behemoth/ (HTML, CSS y JavaScript estáticos en `docs/`).
 - **Versión:** `20.12.2026` (versionado propio de Behemoth; no hereda versiones `3.*` de otros proyectos).
 - **Licencia:** MIT.
 - **Requisito de compilación:** Rust `>= 1.82`. No requiere Node.js para funcionar; Node.js, git, cargo, Python o Docker se usan solo si el proyecto o la room los necesitan.
@@ -378,7 +379,7 @@ behemoth/
 ├── tests/                       # Contrato y regresiones offline (Node)
 ├── checklists/                  # Matriz ISO/IEC 25010 & 27001
 ├── templates/                   # Plantilla de compuerta CI y configuración CodeRabbit
-├── docs/screenshots/            # Capturas de la CLI
+├── docs/                        # Sitio GitHub Pages (HTML, CSS, JS) y capturas de la CLI
 ├── SECURITY.md                  # Política de seguridad
 └── README.md
 ```
