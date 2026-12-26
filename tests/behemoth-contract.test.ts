@@ -81,5 +81,35 @@ test("6. Los perfiles personalizados se guardan en el estado global eliminado po
   assert.ok(util.includes("pub fn behemoth_home"));
 });
 
+test("7. El sitio de GitHub Pages es estático y solo usa HTML, CSS y JavaScript", () => {
+  const docs = path.join(ROOT, "docs");
+  for (const rel of ["docs/index.html", "docs/styles.css", "docs/app.js", "docs/favicon.svg", "docs/.nojekyll"]) {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `Falta el archivo del sitio ${rel}`);
+  }
+
+  const html = fs.readFileSync(path.join(docs, "index.html"), "utf8");
+  assert.ok(/<html[^>]+lang="es"/.test(html), "El sitio debe declarar lang=\"es\"");
+  assert.ok(/<meta[^>]+name="viewport"/.test(html), "El sitio debe incluir la meta viewport");
+  assert.ok(/<title>[^<]+<\/title>/.test(html), "El sitio debe tener un título no vacío");
+  assert.ok(!/<script[^>]+src="https?:/i.test(html), "El sitio no debe cargar scripts externos");
+  assert.ok(!/<link[^>]+href="https?:[^"]+\.css"/i.test(html), "El sitio no debe cargar estilos externos");
+  assert.ok(!/\son[a-z]+\s*=/i.test(html), "El sitio no debe usar manejadores de eventos inline");
+
+  for (const match of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    const ref = match[1];
+    if (ref.startsWith("#") || /^(https?:|mailto:|tel:)/.test(ref)) continue;
+    const clean = ref.split(/[?#]/)[0];
+    assert.ok(fs.existsSync(path.join(docs, clean)), `Referencia local rota en el sitio: ${ref}`);
+  }
+
+  const allowed = /\.(html|css|js|svg|png)$/i;
+  const files = fs.readdirSync(docs, { recursive: true }).map(String);
+  for (const file of files) {
+    const full = path.join(docs, file);
+    if (!fs.statSync(full).isFile()) continue;
+    assert.ok(allowed.test(file) || path.basename(file) === ".nojekyll", `Tipo de archivo no permitido en docs/: ${file}`);
+  }
+});
+
 console.log(`\nResumen behemoth: ${passed} pruebas aprobadas.`);
 if (process.exitCode && process.exitCode !== 0) process.exit(process.exitCode);
