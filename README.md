@@ -2,30 +2,29 @@
 
 # Behemoth (`@lott-campuzano/behemoth`)
 
-**Zero-dependency Rust CLI for unified E2E testing (Playwright), dual WCAG/APCA contrast auditing, and ISO/IEC 25010 & 27001 security/quality assurance.**
+**A zero-crate Rust QA CLI, because someone had to stop `node_modules` from eating the whole SSD.**  
+Runs Playwright E2E, dual WCAG/APCA contrast checks, and 13 domains of ISO/IEC 25010 & 27001 audits in local or Docker test rooms.
 
-[![Documentation](https://img.shields.io/badge/Docs-GitHub%20Pages-0ea5e9?style=flat-square&logo=githubpages&logoColor=white)](https://lott-campuzano.github.io/behemoth/)
+[![Docs](https://img.shields.io/badge/Docs-GitHub%20Pages-0ea5e9?style=flat-square&logo=githubpages&logoColor=white)](https://lott-campuzano.github.io/behemoth/)
 [![Rust](https://img.shields.io/badge/Rust-1.82%2B%20(std--only)-F97316?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![Zero Crates](https://img.shields.io/badge/External%20Crates-0-22c55e?style=flat-square)](#)
-[![Platforms](https://img.shields.io/badge/OS-Windows%20%7C%20Linux%20%7C%20macOS-111827?style=flat-square)](#)
+[![Crates](https://img.shields.io/badge/External%20Crates-0-22c55e?style=flat-square)](#)
+[![OS](https://img.shields.io/badge/OS-Windows%20%7C%20Linux%20%7C%20macOS-111827?style=flat-square)](#)
 [![License](https://img.shields.io/badge/License-MIT-22c55e?style=flat-square)](LICENSE)
 
-**English** · [Español (Full Reference)](docs/README.es.md) · [Web Docs](https://lott-campuzano.github.io/behemoth/)
+**English** · [Español (Full Manual)](docs/README.es.md) · [Web Docs](https://lott-campuzano.github.io/behemoth/)
 
 </div>
 
 ---
 
-## Overview
+## What it actually does
 
-**Behemoth** is a unified QA, accessibility, and security CLI written in **pure Rust standard library (zero external crates)**. It runs natively on **Windows, Linux, and macOS** and integrates with **GitHub, GitLab, and Bitbucket** repositories.
+**Behemoth** is written in **pure Rust standard library** (literally zero external crates). It works on Windows, Linux, and macOS and plays nice with GitHub, GitLab, and Bitbucket repos.
 
-Run it inside any project directory: Behemoth auto-detects the tech stack, provisions an isolated test *room* (local or Docker), selects relevant tests across **13 ISO/IEC 25010 & 27001 domains**, runs them **fail-fast** with clear explanations, and writes traceable audit logs & JSON/CI reports.
+Drop into any project folder and run `behemoth -start`: it figures out your stack, spins up an isolated test *room* (local or Docker), picks the checks that make sense, runs them **fail-fast** while explaining *why* each check matters, and saves a traceable log plus JSON/CI summaries.
 
-- **Version:** `20.12.2026` (independent Behemoth versioning)
-- **Build requirement:** Rust `>= 1.82` (Node.js, Python, git, or Docker are only needed if the audited project or room uses them)
-
----
+- **Version:** `20.12.2026` (uses its own versioning)
+- **Build requirement:** Rust `>= 1.82` (Node, Python, git, or Docker are only touched if your project or room actually uses them)
 
 ## Screenshots
 
@@ -41,63 +40,59 @@ Run it inside any project directory: Behemoth auto-detects the tech stack, provi
 | --- | --- |
 | ![Project log history](docs/screenshots/05-history.png) | ![Full project exploration](docs/screenshots/06-explore.png) |
 
----
+## Install
 
-## Installation
-
-### Build from Source (Rust `>= 1.82`)
+### Build it yourself (Rust `>= 1.82`)
 
 ```bash
 git clone https://github.com/Lott-Campuzano/behemoth.git
 cd behemoth
 cargo build --release
-# Output: target/release/behemoth (or target/release/behemoth.exe on Windows)
+# Binary lands in target/release/behemoth (or .exe on Windows)
 ```
 
-Place the binary on your `PATH`, then initialize the test environment:
+Put it on your `PATH` and prep the test room:
 
 ```bash
-behemoth -unbox -hd        # Docker already installed: builds behemoth-room:local
-behemoth -unbox -nd        # No Docker yet: guided platform setup
-behemoth -unbox --status   # Check saved environment state
+behemoth -unbox -hd        # already have Docker: builds behemoth-room:local
+behemoth -unbox -nd        # no Docker yet: walks you through setup
+behemoth -unbox --status   # check where things stand
 ```
 
-### Standalone Native Installers (No Wrench Needed)
+### Standalone installers (no Wrench needed)
 
-- **Windows (`x86_64`):** Inno Setup (`behemoth-20.12.2026-windows-x86_64-setup.exe`, per-user, no admin required) or portable `.zip` + `install.cmd`.
-- **Linux (`x86_64`):** `.deb` (`sudo dpkg -i ...`), self-extracting `.run`, or `.tar.gz` (`./install.sh`).
-- **macOS (universal `arm64` + `x86_64`):** `.pkg` installer or `.tar.gz`.
-- **Zero-trace uninstall:** `behemoth-uninstall` / `uninstall.cmd` removes the binary, `PATH` entries, `~/.behemoth`, and Behemoth Docker rooms (`--keep-project-data` and `--keep-docker` supported). See [`installers/common/INSTALACION.txt`](installers/common/INSTALACION.txt).
+- **Windows (`x86_64`):** Inno Setup (`behemoth-20.12.2026-windows-x86_64-setup.exe`, per-user, no admin needed) or portable `.zip` + `install.cmd`.
+- **Linux (`x86_64`):** `.deb` (`sudo dpkg -i ...`), `.run`, or `.tar.gz` (`./install.sh`).
+- **macOS (universal `arm64` + `x86_64`):** `.pkg` or `.tar.gz`.
+- **Clean uninstall:** `behemoth-uninstall` / `uninstall.cmd` wipes the binary, `PATH` entries, `~/.behemoth`, and Behemoth Docker rooms (pass `--keep-project-data` or `--keep-docker` if you want to keep those). Full details in [`installers/common/INSTALACION.txt`](installers/common/INSTALACION.txt).
 
-Or install via [Wrench](https://github.com/Lott-Campuzano/wrench):
+Or via [Wrench](https://github.com/Lott-Campuzano/wrench):
 
 ```bash
 wrench install behemoth
 ```
 
----
+## The commands
 
-## Core Commands
-
-| Command | Description |
+| Command | What it does |
 | --- | --- |
-| `behemoth` | Launch interactive menu |
-| `behemoth -start [options]` | Detect stack, start room/server, run fail-fast QA plan, emit logs & CI summary |
-| `behemoth -restart` | Resume from the failed check (up to 2 partial retries; 3rd restarts clean) |
-| `behemoth -stop` | Emergency stop for Behemoth processes & room without touching project files |
-| `behemoth -fix` | Force clean `.behemoth/work` state and re-run from scratch |
-| `behemoth -history [show <id\|latest>]` | Inspect traceable run logs in `<project>/.behemoth/logs/` |
-| `behemoth -program [--dominio N \| profile ...]` | Browse the 13-domain test catalog or manage custom test profiles |
-| `behemoth -explore` | Full stack, dependency, and runnable-check discovery |
-| `behemoth -room [subcommand]` | Inspect or configure `local` / `docker` / `auto` test rooms |
-| `behemoth -alert / -alerts / -approve / -deny` | Human-in-the-loop alert protocol for AI coding agents |
-| `behemoth qa \| scan \| bench \| contrast` | Legacy direct utilities (ISO QA, anti-malware, media benchmark, WCAG/APCA) |
+| `behemoth` | Opens the interactive menu |
+| `behemoth -start [flags]` | Detects stack, starts room/server, runs fail-fast plan, writes logs & CI summary |
+| `behemoth -restart` | Resumes right from the check that failed (up to 2 partial retries; 3rd starts fresh) |
+| `behemoth -stop` | Emergency brake for test processes & room without messing up your project |
+| `behemoth -fix` | Cleans `.behemoth/work`, resets state, and runs everything from scratch |
+| `behemoth -history [show <id\|latest>]` | Reads project logs from `<project>/.behemoth/logs/` |
+| `behemoth -program [--dominio N \| profile ...]` | Lists the 13-domain test catalog or manages custom profiles |
+| `behemoth -explore` | Dumps everything detected: stack, deps, tools, and runnable checks |
+| `behemoth -room [subcommand]` | Inspects or edits `local` / `docker` / `auto` room settings |
+| `behemoth -alert / -alerts / -approve / -deny` | Approval gate for AI coding agents |
+| `behemoth qa \| scan \| bench \| contrast` | Direct legacy tools (ISO QA, anti-malware, media bench, WCAG/APCA contrast) |
 
-### Common `-start` Flags
+### Useful `-start` flags
 
-`--full` (long/network checks) · `--ci` (GitHub Actions step summary) · `--base-url <url>` · `--no-server` · `--plan` (dry run) · `--report <path>` · `--room-mode auto|docker|local` · `--profile <id>` · `--target <dir>` · `--no-color`.
+`--full` (includes slow/network checks) · `--ci` (writes GitHub Actions summary) · `--base-url <url>` · `--no-server` · `--plan` (dry run) · `--report <path>` · `--room-mode auto|docker|local` · `--profile <id>` · `--target <dir>` · `--no-color`.
 
-> For the complete Spanish technical manual (AI agent alert protocol, CI templates, custom profiles, and room schema), see [`docs/README.es.md`](docs/README.es.md).
+> Want the full technical reference (AI agent alert protocol, CI templates, custom profiles, room schema)? Read [`docs/README.es.md`](docs/README.es.md).
 
 ## License
 
