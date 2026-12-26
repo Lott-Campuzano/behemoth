@@ -1,20 +1,19 @@
 ﻿//! Ejecución de las acciones del plan de pruebas.
 //!
-//! Las pruebas nativas corren dentro del proceso Rust; los scripts Node,
-//! Playwright y comandos de proyecto se ejecutan como procesos externos
-//! (en el host o dentro de la room Docker cuando está activa y la herramienta
-//! existe en el contenedor).
+//! Las pruebas nativas corren dentro del proceso Rust; Playwright y los
+//! comandos de proyecto se ejecutan como procesos externos (en el host o
+//! dentro de la room Docker cuando está activa y la herramienta existe en el
+//! contenedor).
 
 use crate::history::child_pid_path;
-use crate::packs::{get_pack, materialize_pack};
-use crate::plan::{playwright_config_js, Action, CwdMode, TestItem};
+use crate::plan::{Action, TestItem};
 use crate::util::{
-    iso8601_now, run_command, run_command_tracked, work_dir, CmdOutput, CommandSpec,
+    iso8601_now, run_command, run_command_tracked, CmdOutput, CommandSpec,
 };
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Datos para ejecutar comandos dentro del contenedor de la room.
 #[derive(Clone, Debug)]
@@ -86,7 +85,6 @@ pub struct Executor {
     pub extra_env: Vec<(String, String)>,
     pub pid_file: PathBuf,
     tool_cache: HashMap<String, bool>,
-    materialized: HashMap<String, PathBuf>,
 }
 
 fn set_env(list: &mut Vec<(String, String)>, key: &str, value: &str) {
@@ -106,12 +104,6 @@ fn describe(program: &str, args: &[String]) -> String {
     parts.join(" ")
 }
 
-fn sanitize_name(s: &str) -> String {
-    s.chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-        .collect()
-}
-
 impl Executor {
     pub fn new(
         target: &Path,
@@ -128,7 +120,6 @@ impl Executor {
             extra_env,
             pid_file: child_pid_path(target),
             tool_cache: HashMap::new(),
-            materialized: HashMap::new(),
         }
     }
 
@@ -181,20 +172,6 @@ impl Executor {
         self.tool_in_container(program)
     }
 
-    fn materialize(&mut self, id: &str) -> Result<PathBuf, String> {
-        if let Some(p) = self.materialized.get(id) {
-            if p.is_dir() {
-                return Ok(p.clone());
-            }
-        }
-        let Some(pack) = get_pack(id) else {
-            return Err(format!("el pack '{}' no está incrustado en Behemoth", id));
-        };
-        let ws = materialize_pack(pack, &self.target)?;
-        self.materialized.insert(id.to_string(), ws.clone());
-        Ok(ws)
-    }
-
     /// Ejecuta un programa (en la room Docker si aplica) con timeout y captura.
     fn run_program(
         &mut self,
@@ -217,7 +194,7 @@ impl Executor {
             if let Some(docker) = self.docker.clone() {
                 let url = self.container_base_url();
                 if let Some(u) = &url {
-                    for key in ["BEHEMOTH_BASE_URL", "BASE_URL", "FLMX_BASE_URL"] {
+                    for key in ["BEHEMOTH_BASE_URL", "BASE_URL"] {
                         set_env(&mut env, key, u);
                     }
                 }
@@ -262,7 +239,7 @@ impl Executor {
             }
         }
         if let Some(u) = &self.base_url {
-            for key in ["BEHEMOTH_BASE_URL", "BASE_URL", "FLMX_BASE_URL"] {
+            for key in ["BEHEMOTH_BASE_URL", "BASE_URL"] {
                 set_env(&mut env, key, u);
             }
         }
@@ -391,189 +368,6 @@ impl Executor {
                     findings,
                     "referencia(s) local(es) rota(s) en HTML",
                 )
-            }
-            Action::NodeScript { rel, pack, cwd } => {
-                let started_at = iso8601_now();
-                let ws = match pack {
-                    Some(id) => match self.materialize(id) {
-                        Ok(ws) => Some(ws),
-                        Err(e) => {
-                            return self.failure_outcome(
-                                format!("no se pudo preparar el workspace del pack: {}", e),
-                                format!("behemoth: node {}", rel),
-                                started_at,
-                            )
-                        }
-                    },
-                    None => None,
-                };
-                let own = self.target.join(rel);
-                let (script, run_cwd) = if own.is_file() {
-                    (own, self.target.clone())
-                } else if let Some(ws) = &ws {
-                    let embedded = ws.join(rel);
-                    if !embedded.is_file() {
-                        return self.failure_outcome(
-                            format!("no se encontró el script `{}` en el proyecto ni en el pack", rel),
-                            format!("behemoth: node {}", rel),
-                            started_at,
-                        );
-                    }
-                    let cwd2 = match cwd {
-                        CwdMode::Target => self.target.clone(),
-                        CwdMode::Workspace => ws.clone(),
-                    };
-                    (embedded, cwd2)
-                } else {
-                    return self.failure_outcome(
-                        format!("no se encontró el script `{}` en el proyecto", rel),
-                        format!("behemoth: node {}", rel),
-                        started_at,
-                    );
-                };
-                let mut args = vec![script.to_string_lossy().to_string()];
-                if rel == "tools/validate.mjs" {
-                    args.push("--quiet".to_string());
-                }
-                self.run_external("node", &args, &run_cwd, &[], item.timeout_secs)
-            }
-            Action::NodeTest { files, pack } => {
-                let started_at = iso8601_now();
-                let start_instant = Instant::now();
-                let ws = match pack {
-                    Some(id) => match self.materialize(id) {
-                        Ok(ws) => Some(ws),
-                        Err(e) => {
-                            return self.failure_outcome(
-                                format!("no se pudo preparar el workspace del pack: {}", e),
-                                format!("behemoth: node --test {}", files.join(" ")),
-                                started_at,
-                            )
-                        }
-                    },
-                    None => None,
-                };
-                let mut all_ok = true;
-                let mut reason = String::new();
-                let mut command = String::new();
-                let mut cwd_display = self.target.to_string_lossy().to_string();
-                let mut stdout_all = String::new();
-                let mut stderr_all = String::new();
-                let mut exit_code = None;
-                let mut timed_out = false;
-                let mut signal = None;
-                let mut via_docker = false;
-                for file in files {
-                    let own = self.target.join(file);
-                    let (script, run_cwd) = if own.is_file() {
-                        (own, self.target.clone())
-                    } else if let Some(ws) = &ws {
-                        (ws.join(file), ws.clone())
-                    } else {
-                        (own, self.target.clone())
-                    };
-                    if !script.is_file() {
-                        all_ok = false;
-                        reason = format!("no se encontró el archivo de prueba `{}`", file);
-                        break;
-                    }
-                    let args = vec![script.to_string_lossy().to_string()];
-                    command = describe("node", &args);
-                    cwd_display = run_cwd.to_string_lossy().to_string();
-                    via_docker = self.use_docker_for("node");
-                    let cmd = self.run_program("node", &args, &run_cwd, &[], item.timeout_secs);
-                    stdout_all.push_str(&cmd.stdout);
-                    stderr_all.push_str(&cmd.stderr);
-                    exit_code = cmd.exit_code;
-                    timed_out = cmd.timed_out;
-                    signal = cmd.signal.clone();
-                    if !cmd.ok {
-                        all_ok = false;
-                        reason = cmd.failure_reason();
-                        break;
-                    }
-                }
-                let combined = format!("{}\n{}", stdout_all, stderr_all);
-                ExecOutcome {
-                    ok: all_ok,
-                    reason,
-                    detail: if via_docker {
-                        format!(
-                            "Ejecutado dentro de la room Docker '{}'.",
-                            self.docker.as_ref().map(|d| d.container.as_str()).unwrap_or("")
-                        )
-                    } else {
-                        String::new()
-                    },
-                    command,
-                    cwd: cwd_display,
-                    exit_code,
-                    timed_out,
-                    signal,
-                    output_tail: crate::util::tail_chars(combined.trim(), crate::util::OUTPUT_TAIL_LIMIT),
-                    duration_ms: start_instant.elapsed().as_millis() as u64,
-                    started_at,
-                    finished_at: iso8601_now(),
-                }
-            }
-            Action::PlaywrightPack { pack, test_dir_rel, specs } => {
-                let started_at = iso8601_now();
-                let ws = match self.materialize(pack) {
-                    Ok(ws) => ws,
-                    Err(e) => {
-                        return self.failure_outcome(
-                            format!("no se pudo preparar el workspace del pack: {}", e),
-                            "behemoth: playwright".to_string(),
-                            started_at,
-                        )
-                    }
-                };
-                let cli = self
-                    .target
-                    .join("node_modules")
-                    .join("@playwright")
-                    .join("test")
-                    .join("cli.js");
-                if !cli.is_file() {
-                    return self.failure_outcome(
-                        "no está instalado @playwright/test en node_modules del proyecto".to_string(),
-                        "behemoth: playwright".to_string(),
-                        started_at,
-                    );
-                }
-                let test_dir = ws.join(test_dir_rel);
-                let tag = sanitize_name(&format!("{}-{}", pack, specs.join("-")));
-                let output_dir = work_dir(&self.target).join("playwright-output").join(&tag);
-                let _ = crate::packs::remove_dir_safe(&output_dir);
-                let config_path = work_dir(&self.target).join(format!("playwright.behemoth.{}.cjs", tag));
-                if let Some(parent) = config_path.parent() {
-                    let _ = fs::create_dir_all(parent);
-                }
-                if let Err(e) = fs::write(&config_path, playwright_config_js(&test_dir, &output_dir)) {
-                    return self.failure_outcome(
-                        format!("no se pudo escribir la configuración de Playwright: {}", e),
-                        "behemoth: playwright".to_string(),
-                        started_at,
-                    );
-                }
-                let mut args = vec![
-                    cli.to_string_lossy().to_string(),
-                    "test".to_string(),
-                    "--config".to_string(),
-                    config_path.to_string_lossy().to_string(),
-                ];
-                for spec in specs {
-                    let p = test_dir.join(spec);
-                    if !p.is_file() {
-                        return self.failure_outcome(
-                            format!("no se encontró el spec `{}` en el pack {}", spec, pack),
-                            format!("behemoth: playwright {}", spec),
-                            started_at,
-                        );
-                    }
-                    args.push(p.to_string_lossy().to_string());
-                }
-                let tgt = self.target.clone(); self.run_external("node", &args, &tgt, &[], item.timeout_secs)
             }
             Action::PlaywrightOwn => {
                 let started_at = iso8601_now();

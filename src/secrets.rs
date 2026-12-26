@@ -18,7 +18,6 @@ const SKIP_DIRS: &[&str] = &[
     "tests",
     "test",
     "fixtures",
-    "packs",
     "__pycache__",
     ".venv",
     "venv",

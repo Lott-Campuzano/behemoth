@@ -114,6 +114,9 @@ fn serve_static(listener: TcpListener, root: PathBuf, shutdown: Arc<AtomicBool>)
     while !shutdown.load(Ordering::SeqCst) {
         match listener.accept() {
             Ok((stream, _)) => {
+                // En macOS el socket aceptado hereda el modo no bloqueante del listener;
+                // hay que volver a bloqueante antes de leer la petición HTTP.
+                let _ = stream.set_nonblocking(false);
                 let _ = handle_static_client(stream, &canonical_root);
             }
             Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
@@ -270,23 +273,6 @@ fn is_behemoth_like_library(info: &ProjectInfo) -> bool {
     info.package_name.as_deref() == Some("@lott-campuzano/behemoth")
 }
 
-fn filmix_base_path(target: &Path) -> Option<String> {
-    if let Ok(bp) = std::env::var("BASE_PATH") {
-        let bp = bp.trim().to_string();
-        if bp.starts_with('/') {
-            return Some(if bp.ends_with('/') { bp } else { format!("{}/", bp) });
-        }
-    }
-    for cfg in ["astro.config.mjs", "astro.config.ts", "astro.config.js"] {
-        if let Ok(text) = fs::read_to_string(target.join(cfg)) {
-            if text.contains("\"/filmix\"") || text.contains("'/filmix'") {
-                return Some("/filmix/".to_string());
-            }
-        }
-    }
-    None
-}
-
 /// Levanta el entorno de pruebas para el proyecto:
 /// - usa el servidor estático interno para sitios HTML sin framework;
 /// - usa `npm/pnpm/yarn run <dev|start|preview>` para proyectos Node con dependencias;
@@ -294,7 +280,6 @@ fn filmix_base_path(target: &Path) -> Option<String> {
 pub fn start_server(
     target: &Path,
     info: &ProjectInfo,
-    filmix: bool,
     room_env: &[(String, String)],
     preferred_port: Option<u16>,
     bind_all: bool,
@@ -409,8 +394,7 @@ pub fn start_server(
             }
         };
         let pid = child.id();
-        let base_path = if filmix { filmix_base_path(target).unwrap_or_else(|| "/".to_string()) } else { "/".to_string() };
-        let probe_url = format!("http://127.0.0.1:{}{}", port, base_path);
+        let probe_url = format!("http://127.0.0.1:{}/", port);
         let timeout_secs: u64 = std::env::var("BEHEMOTH_SERVER_TIMEOUT")
             .ok()
             .and_then(|v| v.parse::<u64>().ok())

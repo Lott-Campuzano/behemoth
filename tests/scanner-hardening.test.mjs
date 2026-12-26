@@ -142,7 +142,7 @@ test("isSafePublicUrl: bloquea SSRF IPv4/IPv6, DNS interno y ofuscación", () =>
     assert.equal(isSafePublicUrl(url), false, `Debe bloquear ${url}`);
   }
   const allowed = [
-    "https://raw.githubusercontent.com/Lott-Campuzano/frequencia/main/README.md",
+    "https://raw.githubusercontent.com/Lott-Campuzano/behemoth/main/README.md",
     "https://example.com/audio/track.mp3",
     "http://93.184.216.34/cover.png",
     "https://[2606:4700:4700::1111]/",

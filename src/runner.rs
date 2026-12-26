@@ -11,12 +11,12 @@ use crate::history::{
     self, child_pid_path, report_path, ActiveRun, HistoryEntry, LogWriter, RunState,
 };
 use crate::json::Json;
-use crate::packs::remove_dir_safe;
-use crate::plan::{build_plan, describe_action, Requirement, TestItem, DOMAINS};
+use crate::plan::{build_plan, describe_action, Requirement, TestItem};
+use crate::profiles;
 use crate::room::{self, RoomConfig};
 use crate::util::{
-    bold, command_exists, cyan, dim, green, iso8601_now, kill_pid_tree, pid_alive, red, tail_chars, work_dir,
-    yellow,
+    bold, command_exists, cyan, dim, green, iso8601_now, kill_pid_tree, pid_alive, red, remove_dir_safe,
+    tail_chars, work_dir, yellow,
 };
 use std::collections::HashSet;
 use std::fs;
@@ -37,6 +37,7 @@ pub struct RunOptions {
     pub explicit_agent: bool,
     pub room_mode: Option<String>,
     pub plan_only: bool,
+    pub profile: Option<String>,
 }
 
 impl RunOptions {
@@ -51,6 +52,7 @@ impl RunOptions {
             explicit_agent: false,
             room_mode: None,
             plan_only: false,
+            profile: None,
         }
     }
 }
@@ -495,6 +497,37 @@ fn execute_run(opts: &RunOptions, mode: RunMode, ai_ctx: &Option<AiContext>) -> 
         }
     };
 
+    // Perfil de pruebas seleccionado (generic por defecto).
+    let profile = match &opts.profile {
+        Some(raw) => match profiles::find_profile(raw) {
+            Ok(Some(p)) => p,
+            Ok(None) => {
+                eprintln!(
+                    "[FAIL] No existe el perfil de pruebas '{}'. Lista los disponibles con `behemoth -program profile list`.",
+                    raw
+                );
+                return 2;
+            }
+            Err(e) => {
+                eprintln!("[FAIL] {}", e);
+                return 1;
+            }
+        },
+        None => profiles::generic_profile(),
+    };
+    let info = detect_project(&target);
+    if !profile.applies_to(&info.kind) {
+        eprintln!(
+            "[FAIL] El perfil '{}' aplica a {} y el proyecto se detectó como '{}' ({}). Usa `--profile generic` o edita los tipos con `behemoth -program profile edit {} --kind <tipos>`.",
+            profile.id,
+            profile.kinds_label(),
+            info.kind,
+            info.label,
+            profile.id
+        );
+        return 2;
+    }
+
     // Si hay otra ejecución activa, no se lanza una segunda.
     if let Some(run) = history::load_active(&target) {
         if run.pid != 0 && run.pid != std::process::id() && pid_alive(run.pid) {
@@ -536,9 +569,9 @@ fn execute_run(opts: &RunOptions, mode: RunMode, ai_ctx: &Option<AiContext>) -> 
         },
     };
 
-    // 2. Detección del stack y plan de pruebas.
-    let info = detect_project(&target);
-    let plan = build_plan(&target, &info, opts.full);
+    // 2. Plan de pruebas: detección genérica del stack + comandos del perfil seleccionado.
+    let mut plan = build_plan(&target, &info, opts.full);
+    profiles::apply_profile(&mut plan, &profile);
     let total = plan.len();
 
     // 3. Contexto de trazabilidad, ID exacto de log y archivo de log.
@@ -566,6 +599,7 @@ fn execute_run(opts: &RunOptions, mode: RunMode, ai_ctx: &Option<AiContext>) -> 
                 let st = RunState {
                     status: "running".to_string(),
                     restarts_used: 0,
+                    profile_id: Some(profile.id.clone()),
                     current_log_id: Some(id.clone()),
                     last_started_at: Some(ts_start.clone()),
                     ..RunState::default()
@@ -575,6 +609,7 @@ fn execute_run(opts: &RunOptions, mode: RunMode, ai_ctx: &Option<AiContext>) -> 
             RunMode::Resume { state: prev } => {
                 let mut st = prev;
                 st.status = "running".to_string();
+                st.profile_id = Some(profile.id.clone());
                 st.current_log_id = Some(id.clone());
                 st.last_started_at = Some(ts_start.clone());
                 let idx = st.resume_index.min(total);
@@ -620,9 +655,13 @@ fn execute_run(opts: &RunOptions, mode: RunMode, ai_ctx: &Option<AiContext>) -> 
     if !info.dependencies.is_empty() {
         log.line(&format!("  Dependencias declaradas: {}", info.dependencies.join(", ")));
     }
-    if !info.packs.is_empty() {
-        log.line(&format!("  Packs de pruebas detectados: {}", info.packs.join(", ")));
-    }
+    log.line(&format!(
+        "  Perfil de pruebas: {} ({}) · tipos: {} · {} comando(s) propio(s)",
+        profile.id,
+        profile.source_label(),
+        profile.kinds_label(),
+        profile.commands.len()
+    ));
     log.line(&format!(
         "  node_modules: {} · @playwright/test: {} · package.json: {}",
         if info.has_node_modules { "sí" } else { "no" },
@@ -700,11 +739,9 @@ fn execute_run(opts: &RunOptions, mode: RunMode, ai_ctx: &Option<AiContext>) -> 
     } else if opts.no_server {
         (None, ServerStatus::Unavailable("servidor deshabilitado con --no-server".to_string()), "deshabilitado (--no-server)".to_string())
     } else {
-        let filmix = info.packs.iter().any(|p| p == "filmix");
         match start_server(
             &target,
             &info,
-            filmix,
             &runtime.config.env_map(),
             runtime.config.server_port,
             docker_active,
@@ -1024,6 +1061,16 @@ fn execute_run(opts: &RunOptions, mode: RunMode, ai_ctx: &Option<AiContext>) -> 
         ("startedAt", Json::s(started_iso.clone())),
         ("finishedAt", Json::s(finished_iso.clone())),
         ("durationMs", Json::Int(duration_ms as i64)),
+        (
+            "profile",
+            Json::obj(vec![
+                ("id", Json::s(profile.id.clone())),
+                ("name", Json::s(profile.effective_name())),
+                ("kinds", Json::str_arr(&profile.kinds)),
+                ("builtin", Json::Bool(profile.builtin)),
+                ("commands", Json::Int(profile.commands.len() as i64)),
+            ]),
+        ),
         ("stack", info.to_json()),
         ("context", ctx_to_json(&ctx)),
         ("room", Json::obj(vec![
@@ -1199,6 +1246,9 @@ pub fn restart_cli(opts: &RunOptions) -> i32 {
     }
     let mut o = opts.clone();
     o.target = target.clone();
+    if o.profile.is_none() {
+        o.profile = state.profile_id.clone();
+    }
     if state.restarts_used >= MAX_PARTIAL_RESTARTS {
         println!(
             "{}",
@@ -1272,11 +1322,19 @@ pub fn fix_cli(opts: &RunOptions) -> i32 {
         Ok(()) => println!("- Workspace de pruebas limpiado: {}", work.display()),
         Err(e) => println!("- Aviso al limpiar {}: {}", work.display(), e),
     }
+    let prev_profile = if opts.profile.is_none() {
+        history::load_state(&target).profile_id
+    } else {
+        None
+    };
     let _ = fs::remove_file(report_path(&target));
     let _ = fs::remove_file(history::state_path(&target));
     println!("- Estado de pruebas reiniciado (contador de reinicios parciales en 0).");
     let mut o = opts.clone();
     o.target = target;
+    if o.profile.is_none() {
+        o.profile = prev_profile;
+    }
     execute_run(&o, RunMode::Full { kind: "fix".to_string() }, &ai_ctx)
 }
 
@@ -1357,7 +1415,8 @@ pub fn interactive_cli(base: &RunOptions) -> i32 {
                 let _ = crate::extra::explore_cli(&target);
             }
             "6" | "-program" | "program" => {
-                crate::extra::program_cli(&[]);
+                let toks: Vec<String> = line.split_whitespace().skip(1).map(|s| s.to_string()).collect();
+                crate::extra::program_cli(&toks);
             }
             "7" | "-history" | "history" => {
                 if !pctx.is_project {
@@ -1403,7 +1462,7 @@ fn print_menu(target: &Path, is_project: bool) {
         println!("  3) -stop      Parada de emergencia");
         println!("  4) -fix       Reinicio forzado: limpia errores y ejecuta todo de nuevo");
         println!("  5) -explore   Exploración completa: stack, dependencias, herramientas y pruebas ejecutables");
-        println!("  6) -program   Programa completo de pruebas por dominios");
+        println!("  6) -program   Programa completo de pruebas por dominios y perfiles");
         println!("  7) -history   Historial de logs del proyecto");
         println!("  8) -room      Información y edición de la room de pruebas");
         println!("  9) -help      Ayuda");
@@ -1411,11 +1470,10 @@ fn print_menu(target: &Path, is_project: bool) {
     } else {
         println!("{}", dim(&format!("Carpeta actual: {} (fuera de un proyecto)", target.display())));
         println!("  5) -explore   Exploración completa de la carpeta actual");
-        println!("  6) -program   Programa completo de pruebas por dominios");
+        println!("  6) -program   Programa completo de pruebas por dominios y perfiles");
         println!("  8) -room      Información y edición de la room de pruebas");
         println!("  9) -help      Ayuda");
         println!("  0) -exit      Salir");
     }
-    let _ = &DOMAINS;
 }
 

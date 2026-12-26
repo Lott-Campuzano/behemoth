@@ -1,5 +1,5 @@
 //! Detección automática del stack del proyecto objetivo: Front, Back, Fullstack,
-//! sitio estático, librería, lenguaje y packs de pruebas aplicables.
+//! sitio estático, librería y lenguajes/frameworks.
 
 use crate::json::Json;
 use std::fs;
@@ -22,7 +22,6 @@ pub struct ProjectInfo {
     pub has_src: bool,
     pub has_public: bool,
     pub has_tests_dir: bool,
-    pub packs: Vec<String>,
     pub notes: Vec<String>,
 }
 
@@ -60,7 +59,6 @@ impl ProjectInfo {
             ("languages", Json::str_arr(&self.languages)),
             ("frameworks", Json::str_arr(&self.frameworks)),
             ("packageName", Json::opt_s(self.package_name.clone())),
-            ("packs", Json::str_arr(&self.packs)),
             ("hasPlaywright", Json::Bool(self.has_playwright)),
             ("hasNodeModules", Json::Bool(self.has_node_modules)),
             ("scripts", Json::str_arr(&self.scripts.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>())),
@@ -83,44 +81,6 @@ fn any_file_with_prefix(dir: &Path, prefix: &str) -> bool {
         let name = e.file_name().to_string_lossy().to_string();
         name.starts_with(prefix) && e.path().is_file()
     })
-}
-
-fn walk_contains_token(dir: &Path, token: &str, exts: &[&str], max_files: usize, max_depth: usize) -> bool {
-    fn walk(dir: &Path, token: &str, exts: &[&str], budget: &mut usize, depth: usize, max_depth: usize) -> bool {
-        if *budget == 0 || depth > max_depth {
-            return false;
-        }
-        let Ok(entries) = fs::read_dir(dir) else { return false };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let name = entry.file_name().to_string_lossy().to_string();
-            if matches!(name.as_str(), ".git" | "node_modules" | ".behemoth" | "dist" | "build" | "target" | ".next" | ".astro") {
-                continue;
-            }
-            let Ok(meta) = entry.metadata() else { continue };
-            if meta.is_dir() {
-                if walk(&path, token, exts, budget, depth + 1, max_depth) {
-                    return true;
-                }
-            } else if meta.is_file() {
-                let lower = name.to_lowercase();
-                if exts.iter().any(|e| lower.ends_with(e)) {
-                    *budget = budget.saturating_sub(1);
-                    if let Ok(content) = fs::read_to_string(&path) {
-                        if content.contains(token) {
-                            return true;
-                        }
-                    }
-                    if *budget == 0 {
-                        return false;
-                    }
-                }
-            }
-        }
-        false
-    }
-    let mut budget = max_files;
-    walk(dir, token, exts, &mut budget, 0, max_depth)
 }
 
 /// Devuelve las dependencias declaradas en package.json como `nombre@versión`
@@ -315,58 +275,6 @@ pub fn detect_project(target_dir: &Path) -> ProjectInfo {
         backend = true;
     }
 
-    // --- Packs de pruebas incrustados ---
-    let name_lower = info.package_name.clone().unwrap_or_default().to_lowercase();
-    let qa_script_hint = |needle: &str| -> bool {
-        let p = target_dir.join("scripts").join("qa-suite.mjs");
-        read_text(&p).map(|t| contains_ci(&t, needle)).unwrap_or(false)
-    };
-
-    // Las señales débiles (tokens de diseño) solo cuentan si además es una app
-    // Next.js: el sistema de diseño que usa Frequencia también puede vivir en
-    // otros repos (p. ej. nostalgia-ui) y no debe activar este pack por sí solo.
-    let is_next = any_file_with_prefix(target_dir, "next.config.") || has_dep("next");
-    let is_frequencia = name_lower.contains("frequencia")
-        || name_lower.contains("freqüência")
-        || target_dir.join("postcss-nostalgia-tailwind.cjs").is_file()
-        || target_dir.join("src/app/rewind/page.tsx").is_file()
-        || target_dir.join("src/design-system/tailwind-engine/runtime.cjs").is_file()
-        || (qa_script_hint("FREQÜENCIA") || qa_script_hint("FREQUENCIA") || qa_script_hint("Freqüência"))
-        || (is_next
-            && (walk_contains_token(&target_dir.join("src"), "data-font-preset", &[".tsx", ".ts", ".html"], 200, 6)
-                || walk_contains_token(target_dir, "--ui-opacity", &[".css"], 120, 5)));
-    if is_frequencia {
-        info.packs.push("frequencia".to_string());
-    }
-
-    let astro_or_catalog = (any_file_with_prefix(target_dir, "astro.config.") || has_dep("astro"))
-        && target_dir.join("src").join("data").join("catalog.json").is_file();
-    // Una simple mención de "FLMX" en el README (p. ej. la documentación de
-    // Behemoth o de otro proyecto que lo cita) no convierte al proyecto en Filmix:
-    // se exige nombre del paquete, Astro + catálogo o el marcador FLMX.md.
-    let is_filmix = name_lower.contains("filmix")
-        || name_lower == "flmx"
-        || astro_or_catalog
-        || target_dir.join("FLMX.md").is_file();
-    if is_filmix {
-        info.packs.push("filmix".to_string());
-    }
-
-    let is_nostalgia_ui = name_lower.contains("nostalgia-ui")
-        || (target_dir.join("src").join("presets").join("catalog.ts").is_file()
-            && target_dir.join("engines").join("fractal").join("shader.frag").is_file());
-    if is_nostalgia_ui {
-        info.packs.push("nostalgia-ui".to_string());
-    }
-
-    let is_wrench = name_lower == "wrench"
-        || (target_dir.join("src").join("commands").join("install.ts").is_file()
-            && target_dir.join("src").join("commands").join("doctor.ts").is_file()
-            && target_dir.join("registry").is_dir());
-    if is_wrench {
-        info.packs.push("wrench".to_string());
-    }
-
     // --- Clasificación final ---
     let (kind, label) = if front && backend {
         ("fullstack", "Fullstack (Front + Back)")
@@ -419,30 +327,26 @@ mod tests {
     }
 
     #[test]
-    fn detecta_next_como_fullstack_y_frequencia() {
+    fn detecta_next_como_fullstack() {
         let dir = temp_with(&[
-            ("package.json", r#"{"name":"la-frequencia","scripts":{"dev":"next dev","build":"next build"},"dependencies":{"next":"15","react":"19"}}"#),
+            ("package.json", r#"{"name":"mi-web","scripts":{"dev":"next dev","build":"next build"},"dependencies":{"next":"15","react":"19"}}"#),
             ("next.config.ts", "export default {};"),
-            ("postcss-nostalgia-tailwind.cjs", "module.exports = {};"),
-            ("src/app/rewind/page.tsx", "export default function Page(){return null}"),
         ]);
         let info = detect_project(&dir);
         assert_eq!(info.kind, "fullstack");
         assert!(info.frameworks.iter().any(|f| f == "Next.js"));
-        assert!(info.packs.contains(&"frequencia".to_string()));
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn nostalgia_ui_no_activa_el_pack_frequencia_por_tokens_de_diseno() {
+    fn detecta_astro_como_fullstack() {
         let dir = temp_with(&[
-            ("package.json", r#"{"name":"@lott-campuzano/nostalgia-ui","dependencies":{"react":"19"}}"#),
-            ("src/styles/tokens.css", ":root{--ui-opacity:.8}"),
-            ("src/demo.tsx", "export const x = <div data-font-preset='serifa' />;"),
+            ("package.json", r#"{"name":"mi-sitio","dependencies":{"astro":"5"}}"#),
+            ("astro.config.mjs", "export default {};"),
         ]);
         let info = detect_project(&dir);
-        assert!(info.packs.contains(&"nostalgia-ui".to_string()));
-        assert!(!info.packs.contains(&"frequencia".to_string()));
+        assert_eq!(info.kind, "fullstack");
+        assert!(info.frameworks.iter().any(|f| f == "Astro"));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -466,50 +370,26 @@ mod tests {
     }
 
     #[test]
-    fn detecta_filmix_astro_y_pack() {
-        let dir = temp_with(&[
-            ("package.json", r#"{"name":"filmix","dependencies":{"astro":"5"}}"#),
-            ("astro.config.mjs", "export default {};"),
-            ("src/data/catalog.json", r#"{"assets":[]}"#),
-        ]);
+    fn detecta_libreria_node_sin_framework() {
+        let dir = temp_with(&[("package.json", r#"{"name":"mi-lib","main":"index.js"}"#), ("index.js", "module.exports = {};")]);
         let info = detect_project(&dir);
-        assert!(info.frameworks.iter().any(|f| f == "Astro"));
-        assert!(info.packs.contains(&"filmix".to_string()));
+        assert_eq!(info.kind, "library");
+        assert!(info.has_package_json);
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn mencionar_flmx_en_readme_no_activa_el_pack_filmix() {
-        let dir = temp_with(&[
-            ("package.json", r#"{"name":"@lott-campuzano/behemoth","version":"20.12.2026"}"#),
-            ("README.md", "# Behemoth\n\nIntegra Filmix (FLMX), frequencia, nostalgia-ui y wrench.\n"),
-        ]);
-        let info = detect_project(&dir);
-        assert!(
-            !info.packs.contains(&"filmix".to_string()),
-            "Un README que solo menciona FLMX no debe activar el pack filmix: {:?}",
-            info.packs
-        );
-        let _ = fs::remove_dir_all(&dir);
-    }
+    fn detecta_php_y_java() {
+        let php = temp_with(&[("composer.json", "{}"), ("index.php", "<?php echo 'hola';")]);
+        let info = detect_project(&php);
+        assert_eq!(info.kind, "back");
+        assert!(info.languages.contains(&"PHP".to_string()));
+        let _ = fs::remove_dir_all(&php);
 
-    #[test]
-    fn detecta_nostalgia_ui_y_wrench() {
-        let nost = temp_with(&[
-            ("package.json", r#"{"name":"nostalgia-ui"}"#),
-            ("src/presets/catalog.ts", "export const x = 1;"),
-            ("engines/fractal/shader.frag", "void main(){}"),
-        ]);
-        assert!(detect_project(&nost).packs.contains(&"nostalgia-ui".to_string()));
-        let _ = fs::remove_dir_all(&nost);
-
-        let wr = temp_with(&[
-            ("package.json", r#"{"name":"wrench"}"#),
-            ("src/commands/install.ts", "export {};"),
-            ("src/commands/doctor.ts", "export {};"),
-            ("registry/a.json", "{}"),
-        ]);
-        assert!(detect_project(&wr).packs.contains(&"wrench".to_string()));
-        let _ = fs::remove_dir_all(&wr);
+        let java = temp_with(&[("pom.xml", "<project/>")]);
+        let info = detect_project(&java);
+        assert_eq!(info.kind, "back");
+        assert!(info.languages.contains(&"Java/Kotlin".to_string()));
+        let _ = fs::remove_dir_all(&java);
     }
 }

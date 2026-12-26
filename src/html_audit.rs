@@ -20,7 +20,6 @@ const SKIP_DIRS: &[&str] = &[
     "tests",
     "test",
     "fixtures",
-    "packs",
     "examples",
     "docs",
     "public/vendor",

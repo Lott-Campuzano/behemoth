@@ -1,4 +1,4 @@
-﻿//! Comandos complementarios del CLI: `-explore`, `-program` y `-room`.
+﻿//! Comandos complementarios del CLI: `-explore`, `-program` (catálogo y perfiles) y `-room`.
 //!
 //! Ninguno de estos comandos inicia, detiene ni continúa el programa de
 //! pruebas, por lo que pueden ejecutarse fuera de un proyecto.
@@ -7,7 +7,7 @@ use crate::detect::{detect_project, package_dependency_details};
 use crate::history;
 use crate::json::Json;
 use crate::plan::{build_plan, describe_action, program_catalog, ProgramItem, DOMAINS};
-use crate::packs::{total_embedded_files, PACKS};
+use crate::profiles;
 use crate::room::{self, RoomConfig};
 use crate::runner::RunOptions;
 use crate::util::{bold, command_exists, cyan, dim, green, yellow};
@@ -180,17 +180,27 @@ pub fn explore_cli(target: &Path) -> i32 {
     }
     println!();
 
-    // 5. Packs incrustados
-    println!("{}", cyan("── Packs de pruebas incrustados en Behemoth ──"));
-    for p in PACKS {
-        println!("  - {} ({}): {} archivos", p.id, p.title, p.files.len());
+    // 5. Perfiles de pruebas (generic + personalizados)
+    println!("{}", cyan("── Perfiles de pruebas disponibles ──"));
+    match profiles::list_profiles() {
+        Ok(list) => {
+            for p in &list {
+                let applies = p.applies_to(&info.kind);
+                println!(
+                    "  - {} [{}] · {} · tipos: {} · aplica a este proyecto ({}): {} · {} comando(s)",
+                    p.id,
+                    p.source_label(),
+                    p.effective_name(),
+                    p.kinds_label(),
+                    info.kind,
+                    if applies { "sí" } else { "no" },
+                    p.commands.len()
+                );
+            }
+        }
+        Err(e) => println!("  {}", yellow(&format!("[AVISO] No se pudieron leer los perfiles: {}", e))),
     }
-    println!("  Total de archivos incrustados: {}", total_embedded_files());
-    if !info.packs.is_empty() {
-        println!("  Packs aplicables a este proyecto: {}", info.packs.join(", "));
-    } else {
-        println!("  Packs aplicables a este proyecto: ninguno (solo pruebas nativas y del propio proyecto)");
-    }
+    println!("  Gestión: behemoth -program profile help · Ejecutar con un perfil: behemoth -start --profile <id>");
     println!();
 
     // 6. Pruebas ejecutables (plan normal y plan completo)
@@ -296,16 +306,19 @@ pub fn explore_cli(target: &Path) -> i32 {
                 ),
             ),
             (
-                "packs",
+                "profiles",
                 Json::Arr(
-                    PACKS
+                    profiles::list_profiles()
+                        .unwrap_or_default()
                         .iter()
                         .map(|p| {
                             Json::obj(vec![
-                                ("id", Json::s(p.id)),
-                                ("title", Json::s(p.title)),
-                                ("files", Json::Int(p.files.len() as i64)),
-                                ("applies", Json::Bool(info.packs.iter().any(|x| x == p.id))),
+                                ("id", Json::s(p.id.clone())),
+                                ("name", Json::s(p.effective_name())),
+                                ("kinds", Json::str_arr(&p.kinds)),
+                                ("builtin", Json::Bool(p.builtin)),
+                                ("applies", Json::Bool(p.applies_to(&info.kind))),
+                                ("commands", Json::Int(p.commands.len() as i64)),
                             ])
                         })
                         .collect(),
@@ -368,6 +381,12 @@ fn program_item_json(item: &ProgramItem) -> Json {
 
 /// `behemoth -program [--dominio N] [--json]`
 pub fn program_cli(args: &[String]) -> i32 {
+    if let Some(first) = args.first() {
+        let f = first.trim().to_lowercase();
+        if matches!(f.as_str(), "profile" | "profiles" | "perfil" | "perfiles") {
+            return crate::profiles_cli::profile_cli(&args[1..]);
+        }
+    }
     let catalog = program_catalog();
     let as_json = args.iter().any(|a| a == "--json");
     let domain_filter: Option<usize> = args
@@ -431,11 +450,14 @@ pub fn program_cli(args: &[String]) -> i32 {
 
     println!("{}", bold("=== BEHEMOTH — PROGRAMA COMPLETO DE PRUEBAS (-program) ==="));
     println!(
-        "{} dominios · {} pruebas en el catálogo · {} archivos de packs incrustados · versión {}",
+        "{} dominios · {} pruebas en el catálogo · perfil incorporado genérico multiaplicación · versión {}",
         DOMAINS.len(),
         catalog.len(),
-        total_embedded_files(),
         env!("CARGO_PKG_VERSION")
+    );
+    println!(
+        "{}",
+        dim("Perfiles de pruebas: behemoth -program profile help · Ejecutar con un perfil: behemoth -start --profile <id>")
     );
     println!(
         "{}",
@@ -454,10 +476,9 @@ pub fn program_cli(args: &[String]) -> i32 {
             print_program_item(j + 1, it, false);
         }
     }
-    println!("{}", bold("── Packs de pruebas integrados ──"));
-    for p in PACKS {
-        println!("  - {}: {} ({} archivos incrustados)", p.id, p.title, p.files.len());
-    }
+    println!(
+        "Perfiles de pruebas: el incorporado 'generic' cubre cualquier tipo de aplicación (front, back, fullstack, static, library, unknown) y los perfiles personalizados añaden comandos propios. Gestión: behemoth -program profile list"
+    );
     println!(
         "\nTotal: {} prueba(s) en {} dominios. Las pruebas que requieren servidor, node_modules, dist/ o herramientas concretas se omiten con aviso cuando el entorno no las ofrece; las largas solo se ejecutan con `behemoth -start --full`.",
         catalog.len(),

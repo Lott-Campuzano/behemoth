@@ -1,0 +1,159 @@
+name: Instaladores Behemoth (Windows, Linux y macOS)
+
+on:
+  push:
+    branches:
+      - main
+      - test
+  pull_request:
+    branches:
+      - main
+      - test
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: behemoth-installers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux · .deb, .run, .tar.gz y desinstalación
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Rust estable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Compilar binario release
+        run: cargo build --release
+
+      - name: Generar paquetes Linux
+        run: bash installers/linux/build-linux.sh
+
+      - name: Prueba de humo POSIX (tar.gz, .run y Docker)
+        run: |
+          set -euo pipefail
+          TARBALL="$(ls dist/behemoth-*-linux-x86_64.tar.gz | head -n 1)"
+          RUN_FILE="$(ls dist/behemoth-*-linux-x86_64-installer.run | head -n 1)"
+          bash installers/tests/smoke-unix.sh --tarball "$TARBALL" --run "$RUN_FILE" --test-docker
+
+      - name: Prueba de humo del paquete .deb
+        run: |
+          set -euo pipefail
+          DEB="$(ls dist/behemoth_*_amd64.deb | head -n 1)"
+          sudo bash installers/tests/smoke-deb.sh "$DEB"
+
+      - name: Publicar paquetes Linux
+        uses: actions/upload-artifact@v4
+        with:
+          name: behemoth-linux-installers
+          path: |
+            dist/behemoth-*-linux-x86_64.tar.gz
+            dist/behemoth-*-linux-x86_64-installer.run
+            dist/behemoth_*_amd64.deb
+          if-no-files-found: error
+
+  macos:
+    name: macOS · .pkg universal y .tar.gz
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Rust estable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Agregar targets de macOS
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Compilar binario universal release
+        run: |
+          set -euo pipefail
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+          mkdir -p target/release
+          lipo -create \
+            target/aarch64-apple-darwin/release/behemoth \
+            target/x86_64-apple-darwin/release/behemoth \
+            -output target/release/behemoth-universal
+          chmod 0755 target/release/behemoth-universal
+          lipo -archs target/release/behemoth-universal
+
+      - name: Generar paquetes macOS
+        run: bash installers/macos/build-macos.sh
+
+      - name: Prueba de humo POSIX del .tar.gz
+        run: |
+          set -euo pipefail
+          TARBALL="$(ls dist/behemoth-*-macos-universal.tar.gz | head -n 1)"
+          bash installers/tests/smoke-unix.sh --tarball "$TARBALL"
+
+      - name: Prueba de humo del paquete .pkg
+        run: |
+          set -euo pipefail
+          PKG="$(ls dist/behemoth-*-macos-universal.pkg | head -n 1)"
+          sudo bash installers/tests/smoke-macos-pkg.sh "$PKG"
+
+      - name: Publicar paquetes macOS
+        uses: actions/upload-artifact@v4
+        with:
+          name: behemoth-macos-installers
+          path: |
+            dist/behemoth-*-macos-universal.pkg
+            dist/behemoth-*-macos-universal.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Windows · ZIP portable e Inno Setup
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Rust estable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Compilar binario release
+        shell: powershell
+        run: cargo build --release
+
+      - name: Instalar Inno Setup
+        shell: powershell
+        run: |
+          choco install innosetup -y --no-progress
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          )
+          $iscc = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+          if (-not $iscc) { throw "No se encontro ISCC.exe tras instalar Inno Setup" }
+          Write-Host "ISCC=$iscc"
+
+      - name: Generar ZIP e instalador Inno Setup
+        shell: powershell
+        run: .\installers\windows\build-windows.ps1
+
+      - name: Prueba de humo Windows (portable e Inno)
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem 'dist\behemoth-*-windows-x86_64-setup.exe' -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $setup) { throw "No se genero el instalador .exe de Inno Setup" }
+          .\installers\tests\smoke-windows.ps1 -SetupPath $setup.FullName
+
+      - name: Publicar paquetes Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: behemoth-windows-installers
+          path: |
+            dist/behemoth-*-windows-x86_64.zip
+            dist/behemoth-*-windows-x86_64-setup.exe
+          if-no-files-found: error

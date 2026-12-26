@@ -1031,7 +1031,7 @@ pub fn scanner_self_test() -> Result<(), String> {
         check(!is_safe_public_url(url), &format!("Debe bloquear SSRF {}", url))?;
     }
     check(
-        is_safe_public_url("https://raw.githubusercontent.com/Lott-Campuzano/frequencia/main/README.md"),
+        is_safe_public_url("https://raw.githubusercontent.com/Lott-Campuzano/behemoth/main/README.md"),
         "Debe permitir URL pública de GitHub",
     )?;
     Ok(())
@@ -1272,7 +1272,7 @@ mod tests {
             assert!(!is_safe_public_url(url), "Debe bloquear {}", url);
         }
         let allowed = [
-            "https://raw.githubusercontent.com/Lott-Campuzano/frequencia/main/README.md",
+            "https://raw.githubusercontent.com/Lott-Campuzano/behemoth/main/README.md",
             "https://example.com/audio/track.mp3",
             "http://93.184.216.34/cover.png",
             "https://[2606:4700:4700::1111]/",

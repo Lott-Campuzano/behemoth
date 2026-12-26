@@ -1,7 +1,6 @@
 /**
  * Behemoth — Pruebas de contrato offline (ejecutables con Node 22+ sin descarga externa):
- * verifica estructura de Playwright, cobertura de controles globales, contraste WCAG/APCA
- * y aislamiento estricto de versionado.
+ * verifica versionado independiente, utilidades heredadas, perfil genérico y ausencia de packs incrustados.
  */
 
 import assert from "node:assert/strict";
@@ -27,45 +26,42 @@ function test(name: string, fn: () => void) {
 
 console.log("=== Behemoth — Pruebas de Contrato y Configuración ===\n");
 
-test("1. playwright.config.ts cubre multi-pantalla (1440px, 768px, 375px)", () => {
-  const cfg = fs.readFileSync(path.join(ROOT, "playwright.config.ts"), "utf8");
-  assert.ok(cfg.includes("desktop-1440") && cfg.includes("tablet-768") && cfg.includes("mobile-375"));
-  assert.ok(cfg.includes("BASE_URL"));
+test("1. Behemoth no hereda la numeración de versiones de otros proyectos", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  const cargo = fs.readFileSync(path.join(ROOT, "Cargo.toml"), "utf8");
+  assert.ok(!String(pkg.version).startsWith("3."), `Versión acoplada detectada: ${pkg.version}`);
+  assert.ok(pkg.bin["behemoth-qa"] && pkg.bin["behemoth-malware-scan"] && pkg.bin["fq-qa"]);
+  assert.ok(cargo.includes(`version = "${pkg.version}"`), "Cargo.toml y package.json deben compartir versión");
 });
 
-test("2. customizer-globals.spec.ts verifica --ui-opacity, --ui-radius, --ui-radius-media, 30 presets y data-font-preset", () => {
-  const spec = fs.readFileSync(path.join(ROOT, "tests/customizer-globals.spec.ts"), "utf8");
-  for (const token of [
-    "--ui-opacity",
-    "--ui-radius",
-    "--ui-radius-media",
-    "data-font-preset",
-    "Nintendo Wii (Metepec)",
-    "Nintendo GameCube (Ixtapan)",
-    "Xbox Original (1ra Gen) (Toluca)",
-    "BeOS (Acapulco)",
-    "webOS Palm (Madero)",
-    "data-fractal-glass",
-    "data-bokeh-mode",
-  ]) {
-    assert.ok(spec.includes(token), `Falta aserción para ${token} en customizer-globals.spec.ts`);
+test("2. El perfil incorporado genérico cubre todos los tipos de aplicación", () => {
+  const profiles = fs.readFileSync(path.join(ROOT, "src/profiles.rs"), "utf8");
+  for (const kind of ["front", "back", "fullstack", "static", "library", "unknown"]) {
+    assert.ok(profiles.includes(`"${kind}"`), `Falta el tipo ${kind} en el perfil genérico`);
+  }
+  assert.ok(profiles.includes('pub const GENERIC_ID: &str = "generic"'));
+  assert.ok(fs.readFileSync(path.join(ROOT, "src/profiles_cli.rs"), "utf8").includes("pub fn profile_cli"));
+});
+
+test("3. No quedan packs de proyectos incrustados en el binario", () => {
+  assert.ok(!fs.existsSync(path.join(ROOT, "src/packs.rs")), "src/packs.rs debe estar eliminado");
+  assert.ok(!fs.existsSync(path.join(ROOT, "packs")), "packs/ debe estar eliminado");
+  const main = fs.readFileSync(path.join(ROOT, "src/main.rs"), "utf8");
+  assert.ok(!main.includes("mod packs;"));
+  assert.ok(main.includes("mod profiles;"));
+  assert.ok(main.includes("--profile"), "La ayuda debe documentar --profile");
+});
+
+test("4. El catálogo -program documenta la gestión de perfiles", () => {
+  const extra = fs.readFileSync(path.join(ROOT, "src/extra.rs"), "utf8");
+  assert.ok(extra.includes("profile") && extra.includes("perfil"));
+  const main = fs.readFileSync(path.join(ROOT, "src/main.rs"), "utf8");
+  for (const sub of ["list", "show", "create", "edit", "delete", "reset"]) {
+    assert.ok(main.includes(sub), `Falta documentar el subcomando ${sub}`);
   }
 });
 
-test("3. a11y-contrast.spec.ts valida WCAG AA, APCA, Pigmento y cero overflow horizontal", () => {
-  const spec = fs.readFileSync(path.join(ROOT, "tests/a11y-contrast.spec.ts"), "utf8");
-  assert.ok(spec.includes("wcagRatio") && spec.includes("apcaAbs"));
-  assert.ok(spec.includes("scrollWidth") && spec.includes("innerWidth"));
-  assert.ok(spec.includes("Escape"));
-});
-
-test("4. Behemoth no hereda la numeración de versiones de La Freqüencia", () => {
-  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-  assert.ok(!String(pkg.version).startsWith("3."), `Versión acoplada detectada: ${pkg.version}`);
-  assert.ok(pkg.bin["behemoth-qa"] && pkg.bin["behemoth-malware-scan"] && pkg.bin["fq-qa"]);
-});
-
-test("5. Fusión completa del programa ISO 25010/27001, Anti-Malware, Benchmark y plantillas CI", () => {
+test("5. Utilidades heredadas y plantillas presentes", () => {
   for (const rel of [
     "bin/run-qa.mjs",
     "bin/scan-malware.mjs",
@@ -74,8 +70,15 @@ test("5. Fusión completa del programa ISO 25010/27001, Anti-Malware, Benchmark 
     "templates/.coderabbit.yaml",
     "templates/test-gate.yml",
   ]) {
-    assert.ok(fs.existsSync(path.join(ROOT, rel)), `Falta archivo fusionado ${rel}`);
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `Falta archivo requerido ${rel}`);
   }
+});
+
+test("6. Los perfiles personalizados se guardan en el estado global eliminado por los desinstaladores", () => {
+  const profiles = fs.readFileSync(path.join(ROOT, "src/profiles.rs"), "utf8");
+  assert.ok(profiles.includes('behemoth_home().join("profiles.json")'));
+  const util = fs.readFileSync(path.join(ROOT, "src/util.rs"), "utf8");
+  assert.ok(util.includes("pub fn behemoth_home"));
 });
 
 console.log(`\nResumen behemoth: ${passed} pruebas aprobadas.`);

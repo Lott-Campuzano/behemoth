@@ -27,11 +27,12 @@ reviews:
         6. Salida en espanol sin emojis ni patrones de IA generica: usar PASS, FAIL, OMITIDA, PENDIENTE. Anadir o ajustar pruebas unitarias en #[cfg(test)] para cada regla nueva.
         7. Seguridad: validar nombres de room, imagenes, paquetes, variables de entorno, puertos y montajes; no introducir ejecucion de shell arbitraria sin validacion.
         8. Trazabilidad: conservar el ID de log IDcuarto-IDusuario-AAAAMMDD-HHMMSS, el contexto por prueba y la copia global protegida.
-    - path: "packs/**"
+    - path: "src/profiles*.rs"
       instructions: |
-        Verifica que los scripts incrustados sigan siendo compatibles con Node 22+ y Windows/Linux/macOS,
-        que no contengan secretos ni rutas absolutas y que sus pruebas cubran casos positivos y negativos.
-        No cambiar la numeracion de version de Behemoth por la de La Frequencia (prohibido heredar 3.*).
+        Verifica que el perfil incorporado `generic` cubra todos los tipos de aplicacion (front, back, fullstack, static, library, unknown),
+        que no se incrusten perfiles ni pruebas de proyectos concretos y que los perfiles personalizados se guarden solo en
+        `~/.behemoth/profiles.json` (o `BEHEMOTH_HOME/profiles.json`), validando ids, tipos, dominios, requisitos y timeouts.
+        Los comandos `-program profile list|show|create|edit|delete|reset` deben respetar los codigos de salida 0/1/2 y ofrecer `--json` limpio.
     - path: "bin/**"
       instructions: |
         Verifica estrictamente:
