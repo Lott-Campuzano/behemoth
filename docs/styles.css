@@ -252,11 +252,16 @@ code {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   text-decoration: none;
+  opacity: 0;
+  pointer-events: none;
   transform: translateY(-200%);
-  transition: transform 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease;
 }
 
-.skip-link:focus {
+.skip-link:focus,
+.skip-link:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
   transform: translateY(0);
   color: var(--on-accent);
 }
@@ -2270,3 +2275,19 @@ h3 {
 .help-contact-card { border: 1px solid var(--border-strong); background: var(--surface); padding: 1.35rem; display: grid; gap: 0.75rem; align-content: start; }
 .help-contact-card h3 { margin: 0; }
 .help-contact-card p { margin: 0; color: var(--muted); }
+
+/* Keep inline <code> flowing naturally inside <summary> */
+.help-item summary { display: block; position: relative; padding-right: 2.6rem; }
+.help-item summary::after { position: absolute; right: 1.1rem; top: 50%; transform: translateY(-50%); }
+
+.help-toolbar .copy-button {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+.help-toolbar .copy-button:hover,
+.help-toolbar .copy-button:focus-visible {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  color: var(--text);
+}
