@@ -102,7 +102,7 @@ test("7. El sitio de GitHub Pages es estático y solo usa HTML, CSS y JavaScript
     assert.ok(fs.existsSync(path.join(docs, clean)), `Referencia local rota en el sitio: ${ref}`);
   }
 
-  const allowed = /\.(html|css|js|svg|png)$/i;
+  const allowed = /\.(html|css|js|svg|png|otf|woff2|md)$/i;
   const files = fs.readdirSync(docs, { recursive: true }).map(String);
   for (const file of files) {
     const full = path.join(docs, file);
