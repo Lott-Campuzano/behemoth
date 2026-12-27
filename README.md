@@ -152,6 +152,14 @@ You can tweak every field (`set-mode`, `set-image`, `set-base-image`, `add-packa
 
 `BEHEMOTH_ROOM_MODE` (`auto|docker|local`) · `BEHEMOTH_GLOBAL_LOGS_DIR` · `BEHEMOTH_DOCKER_BUILD_TIMEOUT` (default `1800`, min `30`) · `BEHEMOTH_SERVER_TIMEOUT` · `BEHEMOTH_HOME` (default `~/.behemoth`) · `BEHEMOTH_SESSION_ID` · `BEHEMOTH_PROJECT_DIR` / `BEHEMOTH_PROJECT_FILE` · `BEHEMOTH_AI_AGENT` / `BEHEMOTH_AGENT` / `AI_AGENT` · `BEHEMOTH_INTERACTIVE` · `NO_COLOR`.
 
+### Documentation & Help
+
+- **Full manual (Getting Started → Troubleshooting):** [`docs/DOCUMENTACION.md`](docs/DOCUMENTACION.md)
+- **Interactive Help page:** <https://lott-campuzano.github.io/behemoth/ayuda.html>
+- **Contact (only official channels):**
+  - Open a GitHub Issue: <https://github.com/Lott-Campuzano/behemoth/issues/new>
+  - Email: <mailto:lott-campuzano@proton.me> (`lott-campuzano@proton.me`)
+
 ### License
 
 MIT © 2026 [Lott Campuzano](https://github.com/Lott-Campuzano)
@@ -533,6 +541,14 @@ Módulos principales de `src/`:
 - `scanner.rs`, `secrets.rs`, `html_audit.rs`, `qa.rs`, `media.rs`, `contrast.rs` — pruebas nativas y utilidades heredadas.
 - `context.rs`, `history.rs` — trazabilidad, IDs de log, carpeta global e historial confinado.
 - `ai.rs`, `extra.rs`, `json.rs`, `util.rs` — protocolo de IA, `-explore`/`-program`/`-room`, JSON y utilidades.
+
+### Documentación y Ayuda
+
+- **Manual completo (Getting Started → Problemas y soluciones):** [`docs/DOCUMENTACION.md`](docs/DOCUMENTACION.md)
+- **Página de ayuda interactiva:** <https://lott-campuzano.github.io/behemoth/ayuda.html>
+- **Contacto (únicos medios oficiales):**
+  - Abrir un Issue en GitHub: <https://github.com/Lott-Campuzano/behemoth/issues/new>
+  - Correo electrónico: <mailto:lott-campuzano@proton.me> (`lott-campuzano@proton.me`)
 
 ### Licencia
 
