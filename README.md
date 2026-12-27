@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/icon.svg" alt="Behemoth" width="96" />
+
 # Behemoth (`@lott-campuzano/behemoth`)
 
 **A zero-crate Rust QA CLI, because someone had to stop `node_modules` from eating the whole SSD.**  
