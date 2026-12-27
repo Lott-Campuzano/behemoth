@@ -23,25 +23,27 @@
     }
   }
 
+  const themeColorMeta = document.getElementById("theme-color");
+
   function effectiveTheme() {
     const explicit = root.dataset.theme;
     if (explicit === "light" || explicit === "dark") return explicit;
-    return systemDark.matches ? "dark" : "light";
+    return "light";
   }
 
   function syncThemeButton() {
     if (!themeToggle) return;
-    const next = effectiveTheme() === "dark" ? "claro" : "oscuro";
+    const isDark = effectiveTheme() === "dark";
+    const next = isDark ? "claro" : "oscuro";
     themeToggle.setAttribute("aria-label", `Cambiar al tema ${next}`);
     themeToggle.setAttribute("title", `Cambiar al tema ${next}`);
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute("content", isDark ? "#101114" : "#ecebe6");
+    }
   }
 
   function applyTheme(theme) {
-    if (theme === "light" || theme === "dark") {
-      root.dataset.theme = theme;
-    } else {
-      delete root.dataset.theme;
-    }
+    root.dataset.theme = theme === "dark" ? "dark" : "light";
     syncThemeButton();
   }
 
