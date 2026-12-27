@@ -1301,6 +1301,30 @@ h2 {
   margin: 0;
 }
 
+.footer-signature {
+  margin: 0;
+  padding: 14px 0 20px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  letter-spacing: 0.07em;
+  line-height: 1.5;
+}
+
+.footer-signature a {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.18s ease;
+}
+
+.footer-signature a:hover,
+.footer-signature a:focus-visible {
+  color: var(--text);
+  text-decoration: none;
+}
+
 /* --------------------------------------------------------------------------
    Botón volver arriba y aviso
    -------------------------------------------------------------------------- */
