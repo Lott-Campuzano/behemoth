@@ -2241,3 +2241,32 @@ h3 {
     padding-right: 0;
   }
 }
+
+/* ---------- Página de ayuda (ayuda.html) ---------- */
+.help-pills { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-top: 1.25rem; }
+.help-pills a {
+  display: inline-flex; align-items: center; padding: 0.45rem 0.85rem;
+  border: 1px solid var(--border-strong); background: var(--surface);
+  color: var(--text); text-decoration: none; font-size: 0.9rem; font-weight: 600;
+}
+.help-pills a:hover, .help-pills a:focus-visible { background: var(--surface-2); }
+.help-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+.help-toolbar .search-field { flex: 1 1 260px; min-width: 0; }
+.help-list { display: grid; gap: 0.75rem; }
+.help-item { border: 1px solid var(--border); background: var(--surface); }
+.help-item[open] { border-color: var(--border-strong); }
+.help-item summary {
+  cursor: pointer; padding: 0.95rem 1.1rem; font-weight: 700;
+  color: var(--text); list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+}
+.help-item summary::-webkit-details-marker { display: none; }
+.help-item summary::after { content: "+"; font-weight: 700; flex-shrink: 0; }
+.help-item[open] summary::after { content: "−"; }
+.help-item__body { padding: 0 1.1rem 1rem; border-top: 1px solid var(--border); color: var(--muted); }
+.help-item__body p, .help-item__body ol { margin: 0.7rem 0 0; }
+.help-item__body ol { padding-left: 1.25rem; display: grid; gap: 0.35rem; }
+.help-empty { margin-top: 1rem; padding: 0.9rem 1rem; border: 1px dashed var(--border-strong); color: var(--muted); }
+.help-contact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+.help-contact-card { border: 1px solid var(--border-strong); background: var(--surface); padding: 1.35rem; display: grid; gap: 0.75rem; align-content: start; }
+.help-contact-card h3 { margin: 0; }
+.help-contact-card p { margin: 0; color: var(--muted); }

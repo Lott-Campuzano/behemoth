@@ -327,6 +327,41 @@
   syncScrollRegions();
   window.addEventListener("resize", syncScrollRegions);
 
+  /* ---------- Filtro de ayuda (ayuda.html) ---------- */
+  const helpFilter = document.getElementById("help-filter");
+  const helpClear = document.getElementById("help-clear");
+  const helpCount = document.getElementById("help-count");
+  const helpEmpty = document.getElementById("help-empty");
+  const helpItems = Array.from(document.querySelectorAll("[data-help-item]"));
+
+  function updateHelpFilter() {
+    if (!helpFilter || !helpItems.length) return;
+    const q = helpFilter.value.trim().toLowerCase();
+    let visible = 0;
+    helpItems.forEach((item) => {
+      const match = !q || item.textContent.toLowerCase().includes(q);
+      item.hidden = !match;
+      if (match) visible += 1;
+      if (q && match) item.open = true;
+    });
+    if (helpCount) {
+      helpCount.textContent =
+        visible === 1 ? "1 solución disponible" : `${visible} soluciones disponibles`;
+    }
+    if (helpEmpty) helpEmpty.hidden = visible > 0;
+  }
+
+  if (helpFilter && helpItems.length) {
+    helpFilter.addEventListener("input", updateHelpFilter);
+    if (helpClear) {
+      helpClear.addEventListener("click", () => {
+        helpFilter.value = "";
+        updateHelpFilter();
+        helpFilter.focus();
+      });
+    }
+  }
+
   /* ---------- Año del pie de página ---------- */
   const year = document.getElementById("current-year");
   if (year) year.textContent = String(new Date().getFullYear());
